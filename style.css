@@ -1,4 +1,4 @@
-/* Skull Match by PewPlay — midnight graveyard palette */
+/* Skull Match by PewPlay */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body {
@@ -6,8 +6,8 @@ html, body {
   height: 100%;
   height: 100dvh;
   overflow: hidden;
-  background: #140f1f;
-  color: #f3ecff;
+  background: #0a0a0f;
+  color: #f2f2f7;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   touch-action: none;
   -webkit-user-select: none;
@@ -29,18 +29,20 @@ html, body {
 .icon-btn {
   width: 44px;
   height: 44px;
-  border-radius: 14px;
-  border: 1px solid rgba(255,255,255,.12);
-  background: rgba(36,26,56,.85);
-  color: #f3ecff;
+  border-radius: 12px;
+  border: 1px solid #252532;
+  background: rgba(20,20,29,.9);
+  display: grid;
+  place-items: center;
+  color: #f2f2f7;
   font: inherit;
   font-size: 16px;
   font-weight: 700;
   cursor: pointer;
 }
 .icon-btn:active { transform: scale(.94); }
-.icon-btn[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
-.icon-btn:focus-visible, .btn:focus-visible, .choice:focus-visible { outline: 2px solid #c7b6ff; outline-offset: 2px; }
+.icon-btn[aria-pressed="false"] { opacity: .5; }
+.icon-btn:focus-visible, .btn:focus-visible, .choice:focus-visible { outline: 3px solid rgba(124,92,252,.55); outline-offset: 3px; }
 
 .overlay {
   position: absolute;
@@ -50,7 +52,7 @@ html, body {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(14,9,24,.78);
+  background: rgba(10,10,15,.75);
   backdrop-filter: blur(4px);
   overflow-y: auto;
 }
@@ -58,9 +60,9 @@ html, body {
 
 .panel {
   width: min(100%, 440px);
-  background: linear-gradient(180deg, #2a1d42 0%, #1d1530 100%);
-  border: 1px solid rgba(255,255,255,.1);
-  border-radius: 22px;
+  background: #14141d;
+  border: 1px solid #252532;
+  border-radius: 20px;
   padding: 22px 20px 18px;
   text-align: center;
   box-shadow: 0 24px 60px rgba(0,0,0,.5);
@@ -70,13 +72,12 @@ html, body {
   font-size: clamp(30px, 7vw, 42px);
   font-weight: 900;
   letter-spacing: -0.02em;
-  color: #fff4dc;
-  text-shadow: 0 3px 0 #ff7a2f, 0 0 24px rgba(255,122,47,.35);
+  color: #f2f2f7;
 }
-.lead { color: #c5b8e2; margin: 8px 0 16px; line-height: 1.4; }
+.lead { color: #a1a1b3; margin: 8px 0 16px; line-height: 1.4; }
 
 .menu { display: flex; flex-direction: column; gap: 10px; }
-.group-label { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #9d8fc0; }
+.group-label { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #7a7a8e; }
 .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .row.hidden, .menu.hidden { display: none; }
 
@@ -84,9 +85,9 @@ html, body {
   min-height: 46px;
   padding: 0 16px;
   border-radius: 14px;
-  border: 1px solid rgba(255,255,255,.12);
-  background: #342552;
-  color: #f3ecff;
+  border: 1px solid #252532;
+  background: #1c1c27;
+  color: #f2f2f7;
   font: inherit;
   font-weight: 700;
   font-size: 15px;
@@ -94,17 +95,17 @@ html, body {
   flex: 1 1 0;
   transition: background .15s, transform .1s;
 }
-.choice:hover, .btn:hover { background: #41306a; }
+.choice:hover, .btn:hover { background: #232331; border-color: rgba(124,92,252,.45); }
 .choice:active, .btn:active { transform: scale(.97); }
 .choice.wide { flex-basis: 100%; }
-.choice[data-level="0"] { box-shadow: inset 0 -3px 0 #3ee0c5; }
-.choice[data-level="1"] { box-shadow: inset 0 -3px 0 #ffb84d; }
-.choice[data-level="2"] { box-shadow: inset 0 -3px 0 #ff5f7e; }
-.choice[data-mode="duo"] { box-shadow: inset 0 -3px 0 #7c5cfc; }
 .btn-main { background: #7c5cfc; border-color: transparent; }
 .btn-main:hover { background: #8f74ff; }
 
-.rules { text-align: left; margin-top: 4px; color: #c5b8e2; font-size: 14px; }
-.rules summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #e4dafc; }
+.rules { text-align: left; margin-top: 4px; color: #a1a1b3; font-size: 14px; }
+.rules summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #f2f2f7; }
 .rules ul { padding-left: 18px; display: grid; gap: 6px; line-height: 1.35; }
-.rules b { color: #fff4dc; }
+.rules b { color: #f2f2f7; }
+
+.icon-btn svg, .btn-icon svg { width: 22px; height: 22px; fill: currentColor; stroke: currentColor; }
+.icon-btn svg rect, .icon-btn svg path:first-child, .btn-icon svg path:first-child { stroke: none; }
+.icon-btn[aria-pressed="false"] .wave, .btn-icon[aria-pressed="false"] .wave { display: none; }

@@ -19,10 +19,10 @@
 
   // ── palette ───────────────────────────────────────
   const C = {
-    bg1: '#1c1330', bg2: '#0e0a18',
-    board: '#231838', slot: '#2d2047', slotHi: '#36285a',
+    bg1: '#12121a', bg2: '#0a0a0f',
+    board: '#14141d', slot: '#1a1a25', slotHi: '#20202d',
     p1: '#3ee0c5', p2: '#ff6b8b',
-    text: '#f3ecff', muted: '#9d8fc0', accent: '#7c5cfc',
+    text: '#f2f2f7', muted: '#a1a1b3', accent: '#7c5cfc',
   };
   // piece colours: skull, pumpkin, bat, ghost, potion, moon
   const PIECE = [
@@ -535,7 +535,7 @@
       ctx.globalAlpha = a;
       const bw = Math.min(S, 320), bh = 54;
       const x = (W - bw) / 2, y = by + S / 2 - bh / 2;
-      ctx.fillStyle = 'rgba(20,14,34,.9)'; rr(x, y, bw, bh, 16); ctx.fill();
+      ctx.fillStyle = 'rgba(20,20,29,.94)'; rr(x, y, bw, bh, 16); ctx.fill();
       ctx.strokeStyle = banner.color; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = banner.color; ctx.font = '800 20px system-ui, sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
