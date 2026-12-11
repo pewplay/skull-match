@@ -1,42 +1,77 @@
 {
   "$schema": "https://raw.githubusercontent.com/pewplay/pewplay/main/schema/game.schema.json",
   "title": "Skull Match",
-  "description": "Swap skulls, pumpkins and vampires in a spooky match-3 duel against a bot or a friend. Free to play in your browser, no install needed.",
-  "about": "Skull Match turns the classic match-3 puzzle into a head-to-head duel. You and your opponent share the same 7x7 board of skulls, pumpkins, vampires, brains and demons, and take turns swapping pieces to clear lines. Every piece you destroy is a point, and after five rounds the higher score wins.\n\nThe fun is in the power-ups. A 2x2 square becomes dynamite, four in a row makes an axe that clears the whole row, four in a column launches a rocket, and an L or T shape builds a bomb that wipes out a 5x5 area. Creating a power-up earns you an extra move, and power-ups caught in a blast chain into each other, so one clever swap can swing the match. Face a bot on easy, medium or hard, or pass the device to a friend.\n\nOriginally created by Jorge Rubiano for js13kGames 2022 as Deathmatch.",
-  "howToPlay": "Swipe a piece onto a neighbouring cell to swap them; the swap only counts if it lines up three or more matching pieces. Each turn gives you two moves and about 20 seconds, and every power-up you create adds an extra move. Tap a power-up to set it off. After five rounds the player with the most cleared pieces wins.",
+  "description": "Swap skulls, pumpkins, bats and ghosts in a spooky match-3 duel against a bot or a friend. Build blades, beams and bombs to win five rounds.",
+  "about": "Skull Match is a head-to-head match-3 duel on one shared 7×7 board. You and your rival take turns swapping neighbouring pieces — skulls, pumpkins, bats, ghosts, potions and moons — to line up three or more. Every piece you clear is a point, and after five rounds the higher score wins.\n\nBigger shapes build power-ups. Four in a row makes a Row blade and four in a column a Column beam, both clearing a full line; a 2×2 square sparks a 3×3 blast, and an L, a T or five in a line builds a Bomb that wipes out a 5×5 area. Every power-up you build also earns an extra move, and blasts set off any power-up they touch, so one clever swap can chain across the board and swing the match.\n\nPlay against a bot on Easy, Normal or Hard, or pass the device to a friend for a two-player game on the same screen. Each turn gives you two moves and twenty seconds, so think fast — and keep an eye on what you leave behind for your opponent.",
+  "howToPlay": "Drag a piece onto a neighbour, or tap one piece and then the one next to it, to swap them; the swap only counts if it lines up three or more of the same kind. Each turn has two moves and 20 seconds, and every power-up you build adds a move. Tap a power-up, or swap it, to set it off. After five rounds the player who cleared the most pieces wins.",
   "controls": [
-    { "input": "Swipe / drag a piece", "action": "Swap it with the neighbouring piece" },
-    { "input": "Tap / click a power-up", "action": "Detonate dynamite, axe, rocket or bomb" },
-    { "input": "Back button", "action": "Leave the match" },
-    { "input": "Speaker button", "action": "Toggle sound" }
+    {
+      "input": "Drag / swipe a piece",
+      "action": "Swap it with its neighbour"
+    },
+    {
+      "input": "Tap, then tap a neighbour",
+      "action": "Swap the two pieces"
+    },
+    {
+      "input": "Tap a power-up",
+      "action": "Set it off"
+    },
+    {
+      "input": "Arrow keys / W A S D",
+      "action": "Move the cursor; with a piece selected, swap in that direction"
+    },
+    {
+      "input": "Enter / Space",
+      "action": "Select a piece or set off a power-up"
+    },
+    {
+      "input": "Esc / P",
+      "action": "Pause"
+    }
   ],
   "tips": [
-    "Look for L and T shapes first: the bomb they create clears a 5x5 area and gives you an extra move.",
-    "Save a power-up for later in your turn and set it off next to other power-ups to trigger a chain reaction.",
-    "Moving a power-up instead of tapping it detonates it at its new position, which can put more pieces in its range.",
-    "Watch the timer bar: if it runs out before you move, the rest of your turn is lost."
+    "Look for L and T shapes first: the Bomb clears a 5×5 area and gives you an extra move.",
+    "Keep a power-up for your last move and set it off next to another one for a chain reaction.",
+    "Swapping a power-up sets it off at its new spot, which can put more pieces in its range.",
+    "Before your last move, check what you leave behind: an easy power-up for your rival can cost you the round.",
+    "Watch the timer bar: when it runs out the rest of your turn is lost."
   ],
   "faq": [
     {
       "question": "Is Skull Match free to play?",
-      "answer": "Yes, Skull Match is completely free and runs in your browser with no download or sign-up."
+      "answer": "Yes. Skull Match is completely free and runs in your browser, with no download or sign-up."
     },
     {
       "question": "Can I play Skull Match on my phone or tablet?",
-      "answer": "Yes, swipes and taps work on touch screens, and the layout adapts to both portrait and landscape."
+      "answer": "Yes. Swipes and taps work on touch screens, and the layout adapts to portrait and landscape."
     },
     {
       "question": "Can I play against a friend?",
-      "answer": "Yes, choose Two Players and take turns on the same device; there is no online multiplayer."
+      "answer": "Yes. Choose Two players and take turns on the same device. There is no online mode for this game."
+    },
+    {
+      "question": "How hard is the bot?",
+      "answer": "Easy picks almost any valid swap, Normal looks for good matches, and Hard always takes the move that clears the most pieces or builds the strongest power-up."
     }
   ],
   "category": "Puzzle",
-  "tags": ["match-3", "puzzle", "halloween", "two-player", "bot", "emoji"],
-  "author": "Jorge Rubiano",
+  "tags": [
+    "match-3",
+    "puzzle",
+    "halloween",
+    "two-player",
+    "bot"
+  ],
+  "author": "PewPlay",
   "playMode": "Both",
   "orientation": "any",
   "cover": "cover.png",
-  "screenshots": ["screenshots/1.png", "screenshots/2.png", "screenshots/3.png"],
+  "screenshots": [
+    "screenshots/1.png",
+    "screenshots/2.png",
+    "screenshots/3.png"
+  ],
   "added": "2026-09-28",
   "draft": false
 }

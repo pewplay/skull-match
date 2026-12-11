@@ -1,18 +1,57 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover"
-    />
-    <meta name="theme-color" content="#000428" />
-    <title>Skull Match</title>
-    <link rel="stylesheet" href="style.css" />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script src="board.js"></script>
-    <script src="game.js"></script>
-  </body>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#140f1f">
+  <title>Skull Match</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <canvas id="game" aria-label="Skull Match board"></canvas>
+
+    <div class="corner corner-left">
+      <button id="btn-menu" class="icon-btn" type="button" aria-label="Pause">❚❚</button>
+    </div>
+    <div class="corner corner-right">
+      <button id="btn-sound" class="icon-btn" type="button" aria-label="Sound on" aria-pressed="true">♪</button>
+    </div>
+
+    <div id="overlay" class="overlay">
+      <div class="panel">
+        <h1 id="ov-title" class="title">Skull Match</h1>
+        <p id="ov-text" class="lead">A spooky match-3 duel. Clear more pieces than your rival in five rounds.</p>
+
+        <div id="menu-mode" class="menu">
+          <p class="group-label">Play against</p>
+          <div class="row">
+            <button class="choice" type="button" data-mode="bot" data-level="0">Bot · Easy</button>
+            <button class="choice" type="button" data-mode="bot" data-level="1">Bot · Normal</button>
+            <button class="choice" type="button" data-mode="bot" data-level="2">Bot · Hard</button>
+          </div>
+          <div class="row">
+            <button class="choice wide" type="button" data-mode="duo">Two players · same screen</button>
+          </div>
+          <details class="rules">
+            <summary>How it works</summary>
+            <ul>
+              <li>Drag a piece onto a neighbour (or tap one, then the other) to swap. The swap must line up 3 or more.</li>
+              <li>Each turn: 2 moves and 20 seconds. Every power-up you build adds a move.</li>
+              <li>4 in a row → <b>Row blade</b>, 4 in a column → <b>Column beam</b>, 2×2 square → <b>Spark</b> (3×3), L / T or 5 in a line → <b>Bomb</b> (5×5).</li>
+              <li>Tap a power-up, or swap it, to set it off. Blasts chain into other power-ups.</li>
+            </ul>
+          </details>
+        </div>
+
+        <div id="menu-actions" class="row hidden">
+          <button id="ov-primary" class="btn btn-main" type="button">Resume</button>
+          <button id="ov-secondary" class="btn" type="button">Main menu</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="game.js"></script>
+</body>
 </html>
