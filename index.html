@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0a0a0f">
   <title>Skull Match</title>
+  <link rel="stylesheet" href="ui/pewplay-ui.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,28 +13,31 @@
     <canvas id="game" aria-label="Skull Match board"></canvas>
 
     <div class="corner corner-left">
-      <button id="btn-menu" class="icon-btn" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
+      <button id="btn-menu" class="pp-iconbtn" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
     </div>
     <div class="corner corner-right">
-      <button id="btn-sound" class="icon-btn" type="button" aria-label="Sound on" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <button id="btn-sound" class="pp-iconbtn" type="button" aria-label="Sound on" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
 
-    <div id="overlay" class="overlay">
-      <div class="panel">
-        <h1 id="ov-title" class="title">Skull Match</h1>
-        <p id="ov-text" class="lead">A spooky match-3 duel. Clear more pieces than your rival in five rounds.</p>
+    <div id="overlay" class="pp-overlay">
+      <div class="pp-panel" role="dialog" aria-labelledby="ov-name">
+        <div class="pp-head">
+          <svg class="pp-icon" viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" rx="14" fill="#1c1c27"/><circle cx="26" cy="26" r="17" fill="#5b5470"/><path d="M16 24a10 10 0 0 1 20 0v3c0 2-1.5 3-3.5 3.3V35H19.5v-4.7C17.5 30 16 29 16 27z" fill="#efe7d6"/><ellipse cx="21.5" cy="25" rx="2.6" ry="3.2" fill="#5b5470"/><ellipse cx="30.5" cy="25" rx="2.6" ry="3.2" fill="#5b5470"/><path d="M26 28.5l-1.5 2.5h3z" fill="#5b5470"/></svg>
+          <div id="ov-title" class="pp-eyebrow">Main menu</div>
+          <h1 id="ov-name" class="pp-title">Skull Match</h1>
+        </div>
+        <p id="ov-text" class="pp-text">A spooky match-3 duel. Clear more pieces than your rival in five rounds.</p>
 
-        <div id="menu-mode" class="menu">
-          <p class="group-label">Play against</p>
-          <div class="row">
-            <button class="choice" type="button" data-mode="bot" data-level="0">Bot · Easy</button>
-            <button class="choice" type="button" data-mode="bot" data-level="1">Bot · Normal</button>
-            <button class="choice" type="button" data-mode="bot" data-level="2">Bot · Hard</button>
+        <div id="menu-mode" class="pp-actions">
+          <div class="pp-label">Bot level</div>
+          <div class="pp-row" role="group" aria-label="Bot level">
+            <button class="pp-btn seg-btn" type="button" data-level="0">Easy</button>
+            <button class="pp-btn seg-btn" type="button" data-level="1">Normal</button>
+            <button class="pp-btn seg-btn" type="button" data-level="2">Hard</button>
           </div>
-          <div class="row">
-            <button class="choice wide" type="button" data-mode="duo">Two players · same screen</button>
-          </div>
-          <details class="rules">
+          <button id="btn-bot" class="pp-btn primary" type="button">Play vs bot</button>
+          <button id="btn-duo" class="pp-btn" type="button">2 players <small>Same screen, take turns</small></button>
+          <details class="pp-details">
             <summary>How it works</summary>
             <ul>
               <li>Drag a piece onto a neighbour (or tap one, then the other) to swap. The swap must line up 3 or more.</li>
@@ -44,9 +48,9 @@
           </details>
         </div>
 
-        <div id="menu-actions" class="row hidden">
-          <button id="ov-primary" class="btn btn-main" type="button">Resume</button>
-          <button id="ov-secondary" class="btn" type="button">Main menu</button>
+        <div id="menu-actions" class="pp-actions hidden">
+          <button id="ov-primary" class="pp-btn primary" type="button">Resume</button>
+          <button id="ov-secondary" class="pp-btn" type="button">Main menu</button>
         </div>
       </div>
     </div>

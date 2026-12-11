@@ -906,12 +906,13 @@
     waiters = [];
     phase = 'menu';
     paused = false;
-    ovTitle.textContent = 'Skull Match';
+    ovTitle.textContent = 'Main menu';
+    paintLevel();
     ovText.textContent = 'A spooky match-3 duel. Clear more pieces than your rival in five rounds.';
     menuMode.classList.remove('hidden');
     menuActions.classList.add('hidden');
     overlay.classList.remove('hidden');
-    const b = menuMode.querySelector('[data-level="' + level + '"]');
+    const b = document.getElementById('btn-bot');
     if (b && matchMedia('(hover: hover)').matches) b.focus({ preventScroll: true });
   }
 
@@ -1015,13 +1016,11 @@
     }
   });
 
-  menuMode.addEventListener('click', e => {
-    const b = e.target.closest('button.choice');
-    if (!b) return;
-    audio();
-    b.blur();
-    startMatch(b.dataset.mode, b.dataset.mode === 'bot' ? Number(b.dataset.level) : level);
-  });
+  const segBtns = Array.from(menuMode.querySelectorAll('.seg-btn'));
+  function paintLevel() { segBtns.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.level) === level))); }
+  segBtns.forEach(b => b.addEventListener('click', () => { audio(); b.blur(); level = Number(b.dataset.level); store.set('level', level); paintLevel(); }));
+  document.getElementById('btn-bot').addEventListener('click', e => { audio(); e.currentTarget.blur(); startMatch('bot', level); });
+  document.getElementById('btn-duo').addEventListener('click', e => { audio(); e.currentTarget.blur(); startMatch('duo', level); });
   ovPrimary.addEventListener('click', () => { audio(); ovPrimary.blur(); ovActions.primary && ovActions.primary(); });
   ovSecondary.addEventListener('click', () => { ovSecondary.blur(); ovActions.secondary && ovActions.secondary(); });
   btnMenu.addEventListener('click', () => { btnMenu.blur(); if (paused) resume(); else if (phase === 'over' || phase === 'menu') openMenu(); else pause(); });
