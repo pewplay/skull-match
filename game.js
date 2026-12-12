@@ -520,7 +520,11 @@
   }
 
   function cellXY(x, y) { return [geo.bx + (x + 0.5) * geo.cs, geo.by + (y + 0.5) * geo.cs]; }
-  function pColor(i) { return i === 0 ? C.p1 : C.p2; }
+  // solo vista, come snake (ord/colorOf): online "You" ha sempre il colore del primo giocatore e sta per primo
+  // (a sinistra o sopra), anche per l'ospite; logica e dati inviati restano per lato (0 = host, 1 = ospite)
+  const colorOf = i => (mode === 'online' && mySide() === 1 ? 1 - i : i);
+  const ord = () => (mode === 'online' && mySide() === 1 ? [1, 0] : [0, 1]);
+  function pColor(i) { return colorOf(i) === 0 ? C.p1 : C.p2; }
 
   function draw() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -633,15 +637,17 @@
     ctx.textBaseline = 'middle';
     if (geo.landscape) {
       const sw = geo.side;
-      card(0, bx - sw - 22, by + S / 2 - 70, sw, 140, nm[0]);
-      card(1, bx + S + 22, by + S / 2 - 70, sw, 140, nm[1]);
+      const [a, b] = ord();
+      card(a, bx - sw - 22, by + S / 2 - 70, sw, 140, nm[a]);
+      card(b, bx + S + 22, by + S / 2 - 70, sw, 140, nm[b]);
       roundLabel(bx - FRAME - 12);
       timerBar(bx, by - 18, S);
     } else {
       const top = geo.cardsY, cx = bx + S / 2;
       const cw = Math.min((S - 12) / 2, 200);
-      card(0, cx - cw - 6, top, cw, 72, nm[0]);
-      card(1, cx + 6, top, cw, 72, nm[1]);
+      const [a, b] = ord();
+      card(a, cx - cw - 6, top, cw, 72, nm[a]);
+      card(b, cx + 6, top, cw, 72, nm[b]);
       roundLabel(W - SAFE.r - HEAD_X - TOPBAR_W - 12);
       timerBar(bx, by - 16, S);
     }
@@ -1239,7 +1245,7 @@
     const token = matchToken;
     settle().then(() => {
       if (token !== matchToken) return;
-      showBanner(turnText(0), () => C.p1);
+      showBanner(turnText(0), () => pColor(0));
       phase = 'idle';
     });
   }
