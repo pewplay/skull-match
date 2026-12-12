@@ -351,22 +351,43 @@
   }
 
   // ── geometry & drawing ────────────────────────────
+  // Margini dal bordo (px CSS, come snake/blast-maze): tavola (con la cornice) e schede dei giocatori a EDGE
+  // e CARD_X dai bordi; riga in alto (round, ping) a HEAD_X dai lati e HEAD_Y dall'alto, lontana dagli angoli
+  // arrotondati del telefono e dai pulsanti pausa/audio (TOPBAR_W); in più la zona sicura (SAFE).
+  const EDGE = 16, CARD_X = 24, HEAD_X = 24, HEAD_Y = 16, FRAME = 8, TOPBAR_W = 96;
+  let SAFE = { t: 0, r: 0, b: 0, l: 0 }, safeEl = null;
+  function readSafe() {
+    if (!safeEl) {
+      safeEl = document.createElement('div');
+      safeEl.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+      document.body.appendChild(safeEl);
+    }
+    const cs = getComputedStyle(safeEl);
+    SAFE = { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+  }
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth; H = window.innerHeight;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    readSafe();
     const landscape = W > H * 1.15;
+    const L = SAFE.l, R = W - SAFE.r, B = H - SAFE.b - EDGE - FRAME;   // B: fondo della tavola senza cornice
+    const mid = (L + R) / 2;
     let S;
     if (landscape) {
+      // schede dei giocatori ai due lati della tavola, round in alto a sinistra, barra del tempo sopra la tavola
       const side = Math.min(200, Math.max(120, W * 0.18));
-      S = Math.min(H - 64, W - side * 2 - 48);
-      geo = { landscape, side, S, cs: S / N, bx: (W - S) / 2, by: (H - S) / 2 + 18 };
+      const top = SAFE.t + HEAD_Y + 18;
+      S = Math.min(B - top, R - L - (side + 22 + CARD_X) * 2);
+      const by = top + Math.max(0, (B - top - S) / 2);
+      geo = { landscape, side, S, cs: S / N, bx: mid - S / 2, by };
     } else {
-      const hud = 160;
-      S = Math.min(W - 20, H - hud - 16);
-      const oy = Math.max(0, (H - hud - S - 16) / 2);
-      geo = { landscape, S, cs: S / N, bx: (W - S) / 2, by: oy + hud, oy };
+      // round in alto a sinistra accanto a pausa/audio, sotto le due schede, la barra del tempo e la tavola
+      const T = SAFE.t + HEAD_Y + 44 + 10;
+      S = Math.min(R - L - CARD_X * 2, B - T - 98);
+      const oy = Math.max(0, (B - T - 98 - S) / 2);
+      geo = { landscape, S, cs: S / N, bx: mid - S / 2, by: T + oy + 98, cardsY: T + oy };
     }
   }
 
@@ -511,7 +532,7 @@
 
     const { bx, by, S, cs } = geo;
     ctx.fillStyle = C.board;
-    rr(bx - 8, by - 8, S + 16, S + 16, 18); ctx.fill();
+    rr(bx - FRAME, by - FRAME, S + FRAME * 2, S + FRAME * 2, 18); ctx.fill();
     const playing = phase === 'idle' || phase === 'busy';
     ctx.strokeStyle = playing ? pColor(current) : C.edge;
     ctx.lineWidth = 2; ctx.stroke();
@@ -566,12 +587,12 @@
       const a = Math.min(1, banner.t * 2.5);
       ctx.globalAlpha = a;
       const bw = Math.min(S, 320), bh = 54;
-      const x = (W - bw) / 2, y = by + S / 2 - bh / 2;
+      const x = bx + S / 2 - bw / 2, y = by + S / 2 - bh / 2;   // centrata sulla tavola
       ctx.fillStyle = C.bannerBg; rr(x, y, bw, bh, 16); ctx.fill();
       ctx.strokeStyle = banner.color(); ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = banner.color(); ctx.font = '800 20px system-ui, sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(banner.text, W / 2, y + bh / 2 + 1);
+      ctx.fillText(banner.text, bx + S / 2, y + bh / 2 + 1);
       ctx.globalAlpha = 1;
     }
   }
@@ -614,14 +635,14 @@
       const sw = geo.side;
       card(0, bx - sw - 22, by + S / 2 - 70, sw, 140, nm[0]);
       card(1, bx + S + 22, by + S / 2 - 70, sw, 140, nm[1]);
-      roundLabel(W / 2, by - 34);
+      roundLabel(bx - FRAME - 12);
       timerBar(bx, by - 18, S);
     } else {
-      const top = geo.oy + 62;
+      const top = geo.cardsY, cx = bx + S / 2;
       const cw = Math.min((S - 12) / 2, 200);
-      card(0, W / 2 - cw - 6, top, cw, 72, nm[0]);
-      card(1, W / 2 + 6, top, cw, 72, nm[1]);
-      roundLabel(W / 2, geo.oy + 32);
+      card(0, cx - cw - 6, top, cw, 72, nm[0]);
+      card(1, cx + 6, top, cw, 72, nm[1]);
+      roundLabel(W - SAFE.r - HEAD_X - TOPBAR_W - 12);
       timerBar(bx, by - 16, S);
     }
   }
@@ -645,11 +666,16 @@
       }
     }
   }
-  function roundLabel(x, y) {
-    ctx.textAlign = 'center';
+  // riga in alto a sinistra (lontana dagli angoli arrotondati): se non ci sta fino a maxX, si accorcia
+  function roundLabel(maxX) {
+    const x = SAFE.l + HEAD_X, y = SAFE.t + HEAD_Y + 10;
+    ctx.textAlign = 'left';
     ctx.fillStyle = C.muted; ctx.font = '700 14px system-ui, sans-serif';
-    let t = 'ROUND ' + Math.min(round, ROUNDS) + ' / ' + ROUNDS;
-    if (mode === 'online' && net && net.ping) t += '  ·  PING ' + net.ping + ' MS';
+    const r = Math.min(round, ROUNDS), ping = mode === 'online' && net && net.ping ? net.ping : 0;
+    const opts = ping
+      ? ['ROUND ' + r + ' / ' + ROUNDS + '  ·  PING ' + ping + ' MS', 'ROUND ' + r + '/' + ROUNDS + ' · ' + ping + ' MS', r + '/' + ROUNDS + ' · ' + ping + ' MS']
+      : ['ROUND ' + r + ' / ' + ROUNDS, 'ROUND ' + r + '/' + ROUNDS, r + '/' + ROUNDS];
+    const t = opts.find(o => x + ctx.measureText(o).width <= maxX) || opts[opts.length - 1];
     ctx.fillText(t, x, y);
   }
   function timerBar(x, y, w) {
@@ -796,7 +822,7 @@
     const powers = await cascade(who, step);
     if (token !== matchToken) return;
     movesLeft = Math.min(MAX_MOVES, movesLeft - 1 + powers);
-    if (powers) floats.push({ text: '+' + powers + ' move' + (powers > 1 ? 's' : ''), x: W / 2, y: geo.by + geo.S / 2, life: 1.2, who });
+    if (powers) floats.push({ text: '+' + powers + ' move' + (powers > 1 ? 's' : ''), x: geo.bx + geo.S / 2, y: geo.by + geo.S / 2, life: 1.2, who });
     if (allMoves(grid).length === 0) await reshuffle();
     if (token !== matchToken) return;
     if (movesLeft <= 0) await endTurn();
