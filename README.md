@@ -2,7 +2,9 @@
 
 ▶ **[Play Skull Match on PewPlay](https://www.pewplay.com/skull-match/)** — free, in your browser, no download.
 
-Swap skulls, pumpkins, bats and ghosts in a spooky match-3 duel against a bot or a friend. Build blades, beams and bombs to win five rounds.
+Swap skulls, pumpkins, bats and ghosts in a spooky match-3 duel: play the computer, a friend on one device, or a rival online.
+
+**Modes:** vs Computer (Easy, Normal, Hard) · 2 players on the same device · Online with a match code or a quick match (shared PewPlay module in `multiplayer/`, no chat).
 
 ## How to play
 
