@@ -1,1569 +1,1434 @@
-/*
- * Skull Match - a two-player match-3 duel.
- * Based on "Deathmatch" by Jorge Rubiano (js13kGames 2022), MIT License.
- *
- * Adapted for static hosting: the online modes (socket.io) were removed,
- * leaving "Two Players" (same device) and "Vs Bot".
- */
+// Skull Match — PewPlay
+// Match-3 duel on one shared board: against the computer, two players on one device,
+// or online with the PewPlay module (host referee, seeded refills so both screens agree).
+// Plain script (no modules): works by opening index.html directly.
+(function () {
+  'use strict';
 
-// ---------------------------------------------------------------------------
-// ZzFX - Zuper Zmall Zound Zynth by Frank Force (MIT), used for all sounds.
-// The AudioContext is created lazily, on the first sound after a user gesture.
-// ---------------------------------------------------------------------------
-let zzfxX = null;
-const zzfxV = 0.3;
-const zzfxR = 44100;
-const zzfx = (
-  z = 1,
-  t = 0.05,
-  f = 220,
-  x = 0,
-  a = 0,
-  e = 0.1,
-  n = 0,
-  h = 1,
-  M = 0,
-  R = 0,
-  i = 0,
-  r = 0,
-  s = 0,
-  o = 0,
-  u = 0,
-  c = 0,
-  d = 0,
-  X = 1,
-  b = 0,
-  w = 0
-) => {
-  if (!zzfxX) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    zzfxX = new AC();
+  const GAME_ID = 'skull-match';
+  const N = 7;
+  const TYPES = 6;
+  const ROUNDS = 5;
+  const MOVES_PER_TURN = 2;
+  const MAX_MOVES = 4;
+  const TURN_SECONDS = 20;
+  const LEVELS = ['Easy', 'Normal', 'Hard'];
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(GAME_ID + ':' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(GAME_ID + ':' + k, JSON.stringify(v)); } catch (e) { /* blocked */ } },
+  };
+
+  // ── palette (two themes, like the site) ───────────
+  const C = {};
+  const THEMES = {
+    dark: {
+      bg: '#0a0a0f', board: '#14141d', edge: '#252532', slot: '#1a1a25', slotHi: '#20202d',
+      p1: '#3ee0c5', p2: '#ff6b8b', text: '#f2f2f7', muted: '#a1a1b3',
+      cardOn: '#1c1c27', cardOff: '#121219', track: '#252532', select: '#fff4dc',
+      bannerBg: '#1c1c27', warn: '#ff5f7e', gold: '#ffd23f', power: '#ffb84d', powerInk: '#2b1a14',
+    },
+    light: {
+      bg: '#f7f7fa', board: '#ffffff', edge: '#e2e1e8', slot: '#f3f2f7', slotHi: '#ebeaf0',
+      p1: '#0b7d72', p2: '#c7254e', text: '#161622', muted: '#5f5f73',
+      cardOn: '#ffffff', cardOff: '#ffffff', track: '#e2e1e8', select: '#161622',
+      bannerBg: '#ffffff', warn: '#c7254e', gold: '#8a6500', power: '#ffb84d', powerInk: '#2b1a14',
+    },
+  };
+  let themeName = 'dark';
+  function applyTheme() {
+    themeName = (window.PewPlayTheme && window.PewPlayTheme.get()) === 'light' ? 'light' : 'dark';
+    Object.assign(C, THEMES[themeName]);
   }
-  if (zzfxX.state === "suspended") zzfxX.resume();
-  let l,
-    m,
-    C = 2 * Math.PI,
-    V = (M *= (500 * C) / zzfxR ** 2),
-    A = ((0 < u ? 1 : -1) * C) / 4,
-    B = (f *= ((1 + 2 * t * Math.random() - t) * C) / zzfxR),
-    I = [],
-    P = 0,
-    g = 0,
-    k = 0,
-    D = 1,
-    S = 0,
-    j = 0,
-    p = 0;
-  for (
-    R *= (500 * C) / zzfxR ** 3,
-      u *= C / zzfxR,
-      i *= C / zzfxR,
-      r *= zzfxR,
-      s = (zzfxR * s) | 0,
-      m =
-        ((x = 99 + zzfxR * x) +
-          (b *= zzfxR) +
-          (a *= zzfxR) +
-          (e *= zzfxR) +
-          (d *= zzfxR)) |
-        0;
-    k < m;
-    I[k++] = p
-  )
-    ++j % ((100 * c) | 0) ||
-      ((p = n
-        ? 1 < n
-          ? 2 < n
-            ? 3 < n
-              ? Math.sin((P % C) ** 3)
-              : Math.max(Math.min(Math.tan(P), 1), -1)
-            : 1 - (((((2 * P) / C) % 2) + 2) % 2)
-          : 1 - 4 * Math.abs(Math.round(P / C) - P / C)
-        : Math.sin(P)),
-      (p =
-        (s ? 1 - w + w * Math.sin((2 * Math.PI * k) / s) : 1) *
-        (0 < p ? 1 : -1) *
-        Math.abs(p) ** h *
-        z *
-        zzfxV *
-        (k < x
-          ? k / x
-          : k < x + b
-          ? 1 - ((k - x) / b) * (1 - X)
-          : k < x + b + a
-          ? X
-          : k < m - d
-          ? ((m - k - d) / e) * X
-          : 0)),
-      (p = d
-        ? p / 2 +
-          (d > k ? 0 : ((k < m - d ? 1 : (m - k) / d) * I[(k - d) | 0]) / 2)
-        : p)),
-      (P +=
-        (l = (f += M += R) * Math.sin(g * u - A)) -
-        l * o * (1 - ((1e9 * (Math.sin(k) + 1)) % 2))),
-      (g += l - l * o * (1 - ((1e9 * (Math.sin(k) ** 2 + 1)) % 2))),
-      D && ++D > r && ((f += i), (B += i), (D = 0)),
-      !s || ++S % s || ((f = B), (M = V), (D = D || 1));
-  const buffer = zzfxX.createBuffer(1, m, zzfxR);
-  buffer.getChannelData(0).set(I);
-  const source = zzfxX.createBufferSource();
-  source.buffer = buffer;
-  source.connect(zzfxX.destination);
-  source.start();
-  return source;
-};
+  applyTheme();
+  window.addEventListener('pewplay-theme', applyTheme);
 
-(() => {
-  // -------------------------------------------------------------------------
-  // Utilities
-  // -------------------------------------------------------------------------
-  const CACHE_KEY = "skull-match:data";
-  const COLOR = { b: "#1e90ff", r: "#e91e63" };
-  const SOUNDS = {
-    b: [, , 333, 0.01, 0, 0.9, 4, 1.9, , , , , , 0.5, , 0.6],
-    c: [, 0.1, 75, 0.03, 0.08, 0.17, 1, 1.88, 7.83, , , , , 0.4],
-    t: [, , 20, 0.04, , 0.6, , 1.31, , , -990, 0.06, 0.17, , , 0.04, 0.07],
-    l: [, , 925, 0.04, 0.3, 0.6, 1, 0.3, , 6.27, -184, 0.09, 0.17],
-    w: [, , 172, 0.8, , 0.8, 1, 0.76, 7.7, 3.73, -482, 0.08, 0.15, , 0.14],
-  };
-  // Logical layout sizes (see style.css)
-  const PORTRAIT = { w: WIDTH, h: HEIGHT };
-  const LANDSCAPE = { w: 780, h: WIDTH };
+  // piece colours: skull, pumpkin, bat, ghost, potion, moon (same in both themes)
+  const PIECE = [
+    { base: '#5b5470', hi: '#efe7d6' },
+    { base: '#7a3510', hi: '#ff8a2a' },
+    { base: '#3e2a7a', hi: '#a98bff' },
+    { base: '#1d5b56', hi: '#7ff0d8' },
+    { base: '#6e1530', hi: '#ff4d6d' },
+    { base: '#6b5410', hi: '#ffd23f' },
+  ];
 
-  const $ = document.querySelector.bind(document);
-  const $$ = document.querySelectorAll.bind(document);
-  const setHtml = (element, html) => {
-    if (element) element.innerHTML = html;
-  };
-  const ObjectKeys = (o) => Object.keys(o);
-  const delay = (m) => new Promise((resolve) => setTimeout(resolve, m));
-  const clone = (v) => JSON.parse(JSON.stringify(v));
+  // ── DOM ───────────────────────────────────────────
+  const $ = id => document.getElementById(id);
+  const canvas = $('game');
+  const ctx = canvas.getContext('2d');
+  const overlay = $('overlay'), ovTitle = $('ov-title'), ovText = $('ov-text'), ovHelp = $('ov-help');
+  const startEl = $('start'), recordEl = $('record');
+  const ovPrimary = $('ov-primary'), ovSecondary = $('ov-secondary');
+  const btnPause = $('btn-pause'), btnSound = $('btn-sound');
+  const segBtns = Array.from(document.querySelectorAll('.seg-btn'));
 
-  /** Escapes text before it is placed in HTML. */
-  const esc = (text = "") =>
-    String(text).replace(
-      /[&<>"']/g,
-      (ch) =>
-        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[
-          ch
-        ])
-    );
+  // ── state ─────────────────────────────────────────
+  let W = 0, H = 0, dpr = 1;
+  let geo = { bx: 0, by: 0, cs: 40, landscape: false };
+  let grid = [];            // grid[r][c] = piece | null
+  let nextId = 1;
+  let mode = 'bot';         // 'bot' | 'duo' | 'online'
+  let level = store.get('level', 1);
+  let soundOn = store.get('sound', true);
+  let scores = [0, 0];
+  let current = 0;          // whose turn: 0 = player 1 (teal), 1 = player 2 (pink)
+  let round = 1;
+  let movesLeft = MOVES_PER_TURN;
+  let timeLeft = TURN_SECONDS;
+  let phase = 'menu';       // menu | idle | busy | over
+  let paused = false;       // offline pause (freezes the game)
+  let selected = null;      // [r,c]
+  let cursor = null;        // [r,c] keyboard cursor
+  let banner = null;        // { text, color, t }
+  let floats = [];          // score pop-ups
+  let particles = [];
+  let shake = 0;
+  let clock = 0;            // game time (stops while paused)
+  let waiters = [];
+  let ovActions = {};
+  let matchToken = 0;       // invalidates async flows from an old match
+  let room = null, net = null;   // online
 
-  // Current scale of #root (needed to convert pointer coordinates).
-  let scale = 1;
-
-  // --- localStorage (all keys prefixed with "skull-match:") ---
-  let memoryCache = {};
-  const saveCache = (data) => {
-    memoryCache = data;
-    try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify(data));
-    } catch (e) {
-      /* storage unavailable: keep values in memory */
-    }
-  };
-
-  const getDataCache = () => {
-    try {
-      const raw = localStorage.getItem(CACHE_KEY);
-      if (raw) return JSON.parse(raw) || {};
-    } catch (e) {
-      /* ignore */
-    }
-    return { ...memoryCache };
-  };
-
-  const savePropierties = (property, value) => {
-    const localCache = getDataCache();
-    localCache[property] = value;
-    saveCache(localCache);
-  };
-
-  const getValueFromCache = (key = "", initial) =>
-    getDataCache()[key] || initial;
-
-  /** [name, token] of the local player. */
-  const getUser = () => [getValueFromCache("name", "Player 1"), "p1"];
-
-  /**
-   * Debounced function with a way to cancel it.
-   */
-  const debounce = (fn, wait) => {
-    let t;
-    return {
-      cls: () => clearTimeout(t),
-      fn: () => {
-        clearTimeout(t);
-        t = setTimeout(fn, wait);
-      },
+  // ── random numbers: seeded online, so both screens refill the board the same way ──
+  let rng = Math.random;
+  function seeded(a) {
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
+  }
+  function seedFor(seed, n) { return seeded((seed ^ Math.imul(n + 1, 0x9E3779B1)) >>> 0); }
+
+  // ── sound (generated) ─────────────────────────────
+  let actx = null;
+  function audio() {
+    if (!soundOn) return null;
+    if (!actx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { actx = new AC(); } catch (e) { return null; }
+    }
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+  function tone(f, dur, type, vol, delay, slide) {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime + (delay || 0);
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.1, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(a.destination);
+    o.start(t); o.stop(t + dur + 0.03);
+  }
+  function noise(dur, vol) {
+    const a = audio(); if (!a) return;
+    const len = Math.floor(a.sampleRate * dur);
+    const buf = a.createBuffer(1, len, a.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+    const s = a.createBufferSource(), g = a.createGain(), f = a.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = 900;
+    g.gain.value = vol || 0.25;
+    s.buffer = buf; s.connect(f).connect(g).connect(a.destination); s.start();
+  }
+  const sfx = {
+    click() { tone(520, 0.05, 'triangle', 0.04); },
+    swap() { tone(300, 0.08, 'triangle', 0.06, 0, 1.6); },
+    bad() { tone(140, 0.16, 'square', 0.05, 0, 0.8); },
+    clear(chain) { tone(380 + chain * 90, 0.12, 'sine', 0.1, 0, 1.4); },
+    power() { [520, 780].forEach((f, i) => tone(f, 0.14, 'triangle', 0.09, i * 0.06)); },
+    boom() { noise(0.45, 0.3); tone(90, 0.3, 'sine', 0.18, 0, 0.5); },
+    turn() { tone(660, 0.12, 'sine', 0.07); tone(880, 0.12, 'sine', 0.06, 0.08); },
+    tick() { tone(1200, 0.03, 'square', 0.025); },
+    end(win) { (win ? [523, 659, 784, 1046] : [440, 370, 311]).forEach((f, i) => tone(f, 0.24, 'triangle', 0.1, i * 0.11)); },
   };
 
-  const $on = (target, type, callback, parameter = {}) => {
-    if (target) target.addEventListener(type, callback, parameter);
-  };
+  // ── timing helpers (paused time does not count) ───
+  function wait(ms) {
+    return new Promise(res => waiters.push({ at: clock + ms / 1000, res }));
+  }
+  function settle() {
+    return new Promise(res => waiters.push({ until: settled, res }));
+  }
 
-  const addStyle = (target, styles) => {
-    if (target) {
-      for (let style in styles) {
-        target.style[style] = styles[style];
+  // ── board logic (works on any grid of {t, p}) ─────
+  function rnd(n) { return Math.floor(rng() * n); }
+  function piece(t, p, r, c, fromRow) {
+    return { id: nextId++, t, p: p || null, x: c, y: fromRow === undefined ? r : fromRow, vy: 0, s: 1, die: 0 };
+  }
+  function cloneGrid(g) { return g.map(row => row.map(p => (p ? { t: p.t, p: p.p } : null))); }
+  function isPlain(p) { return p && !p.p && p.t >= 0; }
+
+  function findGroups(g) {
+    const runH = [], runV = [], mark = [], sq = [];
+    for (let r = 0; r < N; r++) { runH.push(Array(N).fill(0)); runV.push(Array(N).fill(0)); mark.push(Array(N).fill(false)); sq.push(Array(N).fill(false)); }
+    for (let r = 0; r < N; r++) {
+      let c = 0;
+      while (c < N) {
+        let e = c + 1;
+        if (isPlain(g[r][c])) while (e < N && isPlain(g[r][e]) && g[r][e].t === g[r][c].t) e++;
+        if (isPlain(g[r][c]) && e - c >= 3) for (let k = c; k < e; k++) { runH[r][k] = e - c; mark[r][k] = true; }
+        c = e;
       }
     }
-  };
-
-  const hasClass = (target, className) =>
-    target ? target.classList.contains(className) : false;
-
-  const classList = (target, className, type = "add") => {
-    if (target) {
-      className.split(" ").forEach((classText) => {
-        target.classList[type](classText);
-      });
-    }
-  };
-
-  const inlineStyles = (styles) =>
-    ObjectKeys(styles).length
-      ? `style='${ObjectKeys(styles)
-          .map((v) => `${v}:${styles[v]}`)
-          .join(";")}'`
-      : "";
-
-  /**
-   * Removes duplicated coordinate pairs / arrays.
-   */
-  const uniqueValues = (value = []) => {
-    const newValue = [];
-    for (let i = 0; i < value.length; i++) {
-      let exist = false;
-
-      for (let c = 0; c < newValue.length; c++) {
-        let counter = 0;
-        for (let d = 0; d < newValue[c].length; d++) {
-          counter += +(newValue[c][d] === value[i][d]);
-        }
-
-        if (counter === value[i].length) {
-          exist = true;
-          break;
-        }
-      }
-
-      if (!exist) {
-        newValue.push(value[i]);
+    for (let c = 0; c < N; c++) {
+      let r = 0;
+      while (r < N) {
+        let e = r + 1;
+        if (isPlain(g[r][c])) while (e < N && isPlain(g[e][c]) && g[e][c].t === g[r][c].t) e++;
+        if (isPlain(g[r][c]) && e - r >= 3) for (let k = r; k < e; k++) { runV[k][c] = e - r; mark[k][c] = true; }
+        r = e;
       }
     }
-
-    return newValue;
-  };
-
-  let localSound = getValueFromCache("sound", "yes") === "yes";
-  const playSound = (type = "") => {
-    if (!localSound) return;
-    try {
-      zzfx(...SOUNDS[type]);
-    } catch (e) {
-      /* audio not available */
+    for (let r = 0; r < N - 1; r++) for (let c = 0; c < N - 1; c++) {
+      const a = g[r][c];
+      if (isPlain(a) && isPlain(g[r][c + 1]) && isPlain(g[r + 1][c]) && isPlain(g[r + 1][c + 1]) &&
+          g[r][c + 1].t === a.t && g[r + 1][c].t === a.t && g[r + 1][c + 1].t === a.t) {
+        sq[r][c] = sq[r][c + 1] = sq[r + 1][c] = sq[r + 1][c + 1] = true;
+        mark[r][c] = mark[r][c + 1] = mark[r + 1][c] = mark[r + 1][c + 1] = true;
+      }
     }
-  };
-
-  /**
-   * Interval-based countdown that can be paused and resumed.
-   */
-  const chronometer = (cb, options) => {
-    const { base = 100, inc = -1, int = 250 } = options || {};
-    let interval = null;
-    let counter = base;
-
-    const pause = () => {
-      if (interval) {
-        clearInterval(interval);
-        interval = null;
-      }
-    };
-
-    const tick = () => {
-      pause();
-
-      interval = setInterval(() => {
-        counter += inc;
-        if (counter <= 0) {
-          pause();
-        }
-
-        cb(counter, interval);
-      }, int);
-    };
-
-    const change = (newValue) => (counter = newValue);
-
-    const start = () => {
-      pause();
-      counter = base;
-      tick();
-    };
-
-    return {
-      tick,
-      start,
-      pause,
-      change,
-      running: () => interval !== null,
-    };
-  };
-
-  const newArray = (size = 2, cb) =>
-    new Array(size)
-      .fill(null)
-      .map((_, i) => cb(i, (v) => v))
-      .join("");
-
-  const Back = () =>
-    `<button id=back class=ib aria-label="Back" title="Back">⬅️</button>`;
-  const Sound = () =>
-    `<button id=bso class=ib aria-label="Sound on/off" title="Sound on/off">${
-      localSound ? "🔈" : "🔇"
-    }</button>`;
-
-  // Hooks used to pause/resume the active match when the page is hidden.
-  let visibilityHooks = null;
-
-  // -------------------------------------------------------------------------
-  // In-page modal (replaces alert/confirm/prompt)
-  // -------------------------------------------------------------------------
-  const Modal = {
-    show({ txt, icon = "", yes = "OK", no = "NO", cb, timer = 0, input = null }) {
-      $(".txt").innerHTML =
-        (icon
-          ? `<p ${inlineStyles({
-              "font-size": "3rem",
-              "font-family": "var(--emoji)",
-            })}>${icon}</p>`
-          : "") +
-        txt +
-        (input !== null
-          ? `<input id=min type=text maxlength=12 autocomplete=off spellcheck=false value="${esc(
-              input
-            )}">`
-          : "");
-      newArray(2, (i) => {
-        addStyle($(`modal #btn${i + 1}`), {
-          display: (!i ? yes : no) ? "block" : "none",
-        });
-        $(`modal #btn${i + 1}`).textContent = !i ? yes : no;
-      });
-      this.change();
-      if (this.interval) {
-        clearTimeout(this.interval);
-      }
-      if (timer) {
-        this.interval = setTimeout(() => {
-          this.hide();
-        }, timer);
-      }
-
-      this.callback = cb;
-      const field = $("#min");
-      if (field) {
-        field.focus();
-        field.select();
-        $on(field, "keydown", (e) => {
-          if (e.key === "Enter") this.answer(true);
-          if (e.key === "Escape") this.answer(false);
-        });
-      }
-    },
-    change(show = true) {
-      classList($("modal"), "hide", show ? "remove" : "add");
-      classList($("modal"), "show", !show ? "remove" : "add");
-    },
-    isOpen: () => hasClass($("modal"), "show"),
-    hide() {
-      this.change(false);
-      if (this.interval) {
-        clearTimeout(this.interval);
-      }
-    },
-    answer(yes) {
-      const value = $("#min") ? $("#min").value : undefined;
-      this.hide();
-      const cb = this.callback;
-      this.callback = null;
-      cb && cb(yes, value);
-    },
-    render: () =>
-      `<modal class="hide"><div class="ms wi he"></div><div class="df a c mw wi he"><div class=mc role=dialog><div class="df a wi txt"></div><div class="df mb wi">${newArray(
-        2,
-        (i) => `<button id=btn${i + 1}></button>`
-      )}</div></div></div></modal>`,
-    events() {
-      $$("modal button").forEach((btn) =>
-        $on(btn, "click", (e) => this.answer(e.currentTarget.id === "btn1"))
-      );
-    },
-  };
-
-  /*
-   * typeGame:
-   * 1: two players on the same device
-   * 2: vs bot
-   */
-  const Game = ({
-    BOARD = newBoard(),
-    typeGame = 1,
-    users = {},
-    level = 0,
-    maxRounds = 5,
-  }) => {
-    const BOARD_ELEMENTS = [
-      "💀",
-      "🎃",
-      "🧛‍♂️",
-      "🧠",
-      "👹",
-      "🧨",
-      "🪓",
-      "🚀",
-      "💣",
-    ];
-
-    let validateRounds = 0;
-    const indexCurrentUser = users.users.findIndex(
-      (v) => v[1] === getUser()[1]
-    );
-    const orderUsers = [indexCurrentUser, !indexCurrentUser ? 1 : 0];
-    const userData = ["one", "two"]
-      .map((v, i) => ({
-        [v]: {
-          p: 0,
-          m: 2,
-          c: COLOR[users.users[orderUsers[i]][2]],
-          n: users.users[orderUsers[i]][0],
-          t: users.users[orderUsers[i]][1],
-        },
-      }))
-      .reduce((a, s) => ({ ...a, ...s }), {});
-    userData.mode = typeGame;
-
-    let counterTimer = 0;
-    let playerHasTurn = users.turn === userData.one.t ? "one" : "two";
-    const initialPlayerTurn = playerHasTurn;
-    let botPending = false;
-    // Set while the page is hidden (see visibilityHooks below)
-    let paused = null;
-
-    let progress = chronometer((counter, interval) => {
-      if ($("bo")) {
-        if (counter > 10) {
-          counterTimer = counter;
-          $("progress").value = counter;
-        } else {
-          validateTurn();
-        }
-      } else {
-        clearInterval(interval);
-      }
-    });
-
-    /**
-     * Shows the remaining moves of both players.
-     */
-    const showMovements = () => {
-      for (let i = 1; i <= 2; i++) {
-        for (let d = 0; d < 2; d++) {
-          const { m, c } = userData[i === 1 ? "one" : "two"];
-          addStyle($(`#mov-${i}-${d}`), { background: m > d ? c : "none" });
+    const seen = mark.map(row => row.map(() => false));
+    const groups = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      if (!mark[r][c] || seen[r][c]) continue;
+      const t = g[r][c].t, cells = [], stack = [[r, c]];
+      seen[r][c] = true;
+      let maxH = 0, maxV = 0, hasSq = false;
+      while (stack.length) {
+        const [y, x] = stack.pop();
+        cells.push([y, x]);
+        maxH = Math.max(maxH, runH[y][x]); maxV = Math.max(maxV, runV[y][x]); hasSq = hasSq || sq[y][x];
+        for (const [dy, dx] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ny = y + dy, nx = x + dx;
+          if (ny < 0 || nx < 0 || ny >= N || nx >= N || seen[ny][nx] || !mark[ny][nx] || g[ny][nx].t !== t) continue;
+          seen[ny][nx] = true; stack.push([ny, nx]);
         }
       }
-    };
+      let kind = null;
+      if ((maxH >= 3 && maxV >= 3) || maxH >= 5 || maxV >= 5) kind = 'bomb';
+      else if (maxH === 4) kind = 'h';
+      else if (maxV === 4) kind = 'v';
+      else if (hasSq) kind = 'charge';
+      groups.push({ t, cells, kind });
+    }
+    return groups;
+  }
 
-    /**
-     * Shows or hides the banner over the board.
-     */
-    const turnsMessage = (txt = "", show = false) => {
-      classList($("#msb"), "sh", show ? "add" : "remove");
-      setHtml($("#msb"), txt);
-    };
+  function blastArea(r, c, p) {
+    const out = [];
+    if (p === 'h') for (let x = 0; x < N; x++) out.push([r, x]);
+    else if (p === 'v') for (let y = 0; y < N; y++) out.push([y, c]);
+    else {
+      const k = p === 'bomb' ? 2 : 1;
+      for (let y = r - k; y <= r + k; y++) for (let x = c - k; x <= c + k; x++)
+        if (y >= 0 && x >= 0 && y < N && x < N) out.push([y, x]);
+    }
+    return out;
+  }
 
-    const turnLabel = () => {
-      if (typeGame === 2) {
-        return playerHasTurn === "one" ? "Your Turn" : "Bot's Turn";
-      }
-      return `${esc(userData[playerHasTurn].n)}'s Turn`;
-    };
-
-    /**
-     * Passes the turn (or starts the first one) and handles the rounds.
-     */
-    const validateTurn = async (initial = false) => {
-      if (!$("bo") || !progress) return;
-      playerHasTurn = !initial
-        ? playerHasTurn === "one"
-          ? "two"
-          : "one"
-        : playerHasTurn;
-
-      blockBoard(true, true);
-      progress?.pause();
-      $("progress").value = 100;
-
-      if (playerHasTurn === initialPlayerTurn) {
-        validateRounds++;
-        if (validateRounds <= maxRounds) {
-          for (let i = 1; i <= maxRounds; i++) {
-            classList(
-              $(`#in-${i}`),
-              "ac",
-              i === validateRounds ? "add" : "remove"
-            );
-          }
-
-          // Both players get two moves again
-          userData.one.m = userData.two.m = 2;
-          showMovements();
-          turnsMessage(
-            validateRounds < maxRounds
-              ? `Round ${validateRounds}`
-              : "FINAL ROUND",
-            true
-          );
-          await delay(1000);
+  // Adds blasts of every power-up inside `set` (chain reactions). Returns list of blasts.
+  function chainBlasts(g, set, keep) {
+    const blasts = [];
+    const fired = new Set();
+    let again = true;
+    while (again) {
+      again = false;
+      for (const key of Array.from(set)) {
+        const r = Math.floor(key / N), c = key % N;
+        const p = g[r][c];
+        if (p && p.p && !fired.has(key)) {
+          fired.add(key); again = true;
+          blasts.push({ r, c, p: p.p });
+          for (const [y, x] of blastArea(r, c, p.p)) { const k = y * N + x; if (!keep.has(k)) set.add(k); }
         }
       }
+    }
+    return blasts;
+  }
 
-      if (!progress) return;
-
-      if (validateRounds <= maxRounds) {
-        playSound("t");
-        const txtTurn = turnLabel();
-        setHtml($("#tupl"), txtTurn);
-        turnsMessage(txtTurn, true);
-        await delay(1000);
-        if (!progress) return;
-        turnsMessage();
-
-        const isBoardBlocked = typeGame !== 1 ? playerHasTurn === "two" : false;
-        blockBoard(isBoardBlocked, isBoardBlocked);
-
-        runClock(true);
-
-        if (typeGame === 2 && playerHasTurn === "two") {
-          scheduleBot();
+  // One resolution step: matches on the board → { clear:Set, created:[], blasts:[] } or null
+  function matchStep(g, focus) {
+    const groups = findGroups(g);
+    if (!groups.length) return null;
+    const clear = new Set(), keep = new Set(), created = [];
+    for (const gr of groups) {
+      let spot = null;
+      if (gr.kind) {
+        spot = gr.cells.find(([r, c]) => focus && focus.some(f => f[0] === r && f[1] === c));
+        if (!spot) {
+          const cy = gr.cells.reduce((s, v) => s + v[0], 0) / gr.cells.length;
+          const cx = gr.cells.reduce((s, v) => s + v[1], 0) / gr.cells.length;
+          spot = gr.cells.slice().sort((a, b) => (Math.hypot(a[0] - cy, a[1] - cx) - Math.hypot(b[0] - cy, b[1] - cx)))[0];
         }
-      } else {
-        await delay(500);
-        exitGame("EndGame");
+        keep.add(spot[0] * N + spot[1]);
+        created.push({ r: spot[0], c: spot[1], kind: gr.kind });
       }
-    };
+      for (const [r, c] of gr.cells) if (!(spot && spot[0] === r && spot[1] === c)) clear.add(r * N + c);
+    }
+    const blasts = chainBlasts(g, clear, keep);
+    return { clear, created, blasts };
+  }
 
-    /**
-     * Bot move: picks a possible move depending on the difficulty.
-     */
-    const { fn: playIA, cls: cancelPlayIA } = debounce(() => {
-      botPending = false;
-      if (playerHasTurn === "one" || !$("bo") || !progress) return;
-      const moves = isValidBoard(BOARD).values;
-      const difficulty = level === 2 ? (rnd(0, 1) ? 1 : 3) : level;
-      const elements = ["three", "dynamite", "axe", "rocket", "four", "bomb"];
-      const order =
-        difficulty === 1
-          ? [0, 1, 2, 3, 4, 5]
-          : counterTimer <= 30
-          ? [5, 3, 2, 1, 4, 0]
-          : [4, 5, 3, 2, 1, 0];
-      const posible = {};
-      for (let i = 0; i < order.length; i++) {
-        if (moves[elements[order[i]]].length !== 0) {
-          posible.type = elements[order[i]];
-          posible.value = moves[elements[order[i]]];
-          break;
-        }
+  function detonateStep(g, r, c) {
+    const clear = new Set([r * N + c]);
+    const blasts = chainBlasts(g, clear, new Set());
+    return { clear, created: [], blasts };
+  }
+
+  function swapCells(g, a, b) {
+    const t = g[a[0]][a[1]]; g[a[0]][a[1]] = g[b[0]][b[1]]; g[b[0]][b[1]] = t;
+  }
+
+  function allMoves(g) {
+    const moves = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      if (g[r][c] && g[r][c].p) moves.push({ tap: [r, c] });
+      for (const [dr, dc] of [[0, 1], [1, 0]]) {
+        const r2 = r + dr, c2 = c + dc;
+        if (r2 >= N || c2 >= N || !g[r][c] || !g[r2][c2]) continue;
+        const a = g[r][c], b = g[r2][c2];
+        if (a.p || b.p) { moves.push({ a: [r, c], b: [r2, c2] }); continue; }
+        if (a.t === b.t) continue;
+        swapCells(g, [r, c], [r2, c2]);
+        if (findGroups(g).length) moves.push({ a: [r, c], b: [r2, c2] });
+        swapCells(g, [r, c], [r2, c2]);
       }
-      if (!posible.value) return;
-      const indexLaunch = rnd(0, posible.value.length - 1);
-      if (["three", "four"].includes(posible.type)) {
-        const randomPosition = rnd(0, posible.value[indexLaunch].length - 1);
-        const indexes = posible.type === "three" ? [2, 3] : [1, 2];
-        const indexCanMove = rnd(
-          0,
-          posible.value[indexLaunch][randomPosition][indexes[1]].length - 1
-        );
-        const origin = posible.value[indexLaunch][randomPosition][indexes[0]];
-        const destinity =
-          posible.value[indexLaunch][randomPosition][indexes[1]][indexCanMove];
-        validateMove([
-          BOARD[origin[0]][origin[1]],
-          BOARD[destinity[0]][destinity[1]],
-        ]);
-      }
-
-      if (["dynamite", "axe", "rocket", "bomb"].includes(posible.type)) {
-        validateClick(
-          BOARD[posible.value[indexLaunch].i][posible.value[indexLaunch].c]
-        );
-      }
-    }, [25, 15, 7][level - 1] * 100 || 1500);
-
-    const scheduleBot = () => {
-      botPending = true;
-      if (paused) paused.bot = true;
-      else playIA();
-    };
-
-    /**
-     * Starts (fresh) or resumes the turn clock, unless the page is hidden.
-     */
-    const runClock = (fresh) => {
-      if (!progress) return;
-      if (fresh) progress.change(100);
-      if (paused) paused.progress = true;
-      else progress.tick();
-    };
-
-    /**
-     * Blocks the board (d) and optionally dims it (o).
-     */
-    const blockBoard = (d = false, o = false) =>
-      classList(
-        $("bo"),
-        `d${o || hasClass($("bo"), "o") ? " o" : ""}`,
-        d || o ? "add" : "remove"
-      );
-
-    /**
-     * Finds every match on the board and the power-ups they create.
-     */
-    const validateMatch = (copyBoard = []) => {
-      const validateLine = (r = 0, c = 0, v = 0, horizontal = true) => {
-        const cells = [[r, c]];
-        for (let times = 0; times < 2; times++) {
-          let counter = 1;
-          do {
-            const increase = counter * (!times ? -1 : 1);
-            const row = horizontal ? r : r + increase;
-            const col = horizontal ? c + increase : c;
-            if (
-              col >= 0 &&
-              col < SIZE &&
-              row >= 0 &&
-              row < SIZE &&
-              copyBoard[row][col].v === v
-            ) {
-              cells.push([row, col]);
-            } else {
-              break;
-            }
-            counter++;
-          } while (1);
-        }
-        return cells;
-      };
-
-      const validateSquare = (f = 0, c = 0, v = 0) => [
-        [f, c],
-        ...([
-          [
-            [f + 1, c],
-            [f + 1, c + 1],
-            [f, c + 1],
-          ],
-          [
-            [f - 1, c],
-            [f - 1, c + 1],
-            [f, c + 1],
-          ],
-          [
-            [f - 1, c],
-            [f - 1, c - 1],
-            [f, c - 1],
-          ],
-          [
-            [f + 1, c],
-            [f + 1, c - 1],
-            [f, c - 1],
-          ],
-        ].find((s) => s.every((p) => copyBoard?.[p[0]]?.[p[1]]?.v === v)) ||
-          []),
-      ];
-
-      // Check every cell for horizontal, vertical, square and L matches
-      const validations = [];
-      for (let i = 0; i < SIZE; i++) {
-        for (let c = 0; c < SIZE; c++) {
-          const position = [i, c];
-          const horizontal = validateLine(i, c, copyBoard[i][c].v);
-          const vertical = validateLine(i, c, copyBoard[i][c].v, false);
-          const square = validateSquare(i, c, copyBoard[i][c].v);
-          const isSquare = square.length === 4;
-          const isHorizontal = horizontal.length >= 4;
-          const isVertical = vertical.length >= 4;
-          const isL = horizontal.length >= 3 && vertical.length >= 3;
-          const prize = isL
-            ? 9
-            : isHorizontal
-            ? 7
-            : isVertical
-            ? 8
-            : isSquare
-            ? 6
-            : 0;
-          const itemsRemove = uniqueValues([
-            ...(horizontal.length >= 3 ? horizontal : []),
-            ...(vertical.length >= 3 ? vertical : []),
-            ...(square.length >= 3 ? square : []),
-          ]);
-          validations.push({
-            itemsRemove,
-            position,
-            prize,
-          });
-        }
-      }
-
-      // Keep only the cells that earn a power-up
-      const prizes = validations
-        .map((v) => (v.prize ? v : []))
-        .filter((v) => v.length !== 0);
-      let listPrizes = [];
-
-      // Group power-ups that belong to the same match
-      for (let i = 0; i < prizes.length; i++) {
-        const baseItems = prizes[i].itemsRemove;
-        listPrizes.push([i]);
-
-        for (let c = 0; c < prizes.length; c++) {
-          if (c !== i) {
-            const position = prizes[c].position;
-            const exist =
-              (
-                baseItems.find(
-                  (v) => v[0] === position[0] && v[1] === position[1]
-                ) || []
-              ).length !== 0;
-            if (exist) {
-              listPrizes[listPrizes.length - 1].push(c);
-            }
-          }
-        }
-      }
-
-      listPrizes = uniqueValues(listPrizes.map((v) => v.sort()));
-      const removePrizes = [];
-      // Drop groups contained in other groups
-      for (let i = 0; i < listPrizes.length; i++) {
-        for (let c = 0; c < listPrizes.length; c++) {
-          if (c !== i) {
-            if (listPrizes[i].every((elem) => listPrizes[c].includes(elem))) {
-              removePrizes.push(i);
-            }
-          }
-        }
-      }
-      listPrizes = listPrizes.filter((_, i) => !removePrizes.includes(i));
-      const finalPrizez = [];
-      // One random cell of each group becomes the power-up
-      for (let i = 0; i < listPrizes.length; i++) {
-        const randomPrize = rnd(0, listPrizes[i].length - 1);
-        const prize = prizes[listPrizes[i][randomPrize]];
-        finalPrizez.push([prize.position, prize.prize]);
-      }
-
-      // Cells to clear (the power-up cells stay on the board)
-      const itemsRemove = uniqueValues(
-        validations
-          .map((v) => v.itemsRemove)
-          .flat()
-          .filter(
-            (r) =>
-              !(
-                (
-                  finalPrizez?.find(
-                    (v) => v?.[0]?.[0] === r[0] && v?.[0]?.[1] === r[1]
-                  ) || []
-                ).length !== 0
-              )
-          )
-      );
-
-      return {
-        itemsRemove,
-        prizes: finalPrizez,
-      };
-    };
-
-    /**
-     * Cells destroyed by a power-up. Power-ups caught in the blast are
-     * triggered recursively.
-     */
-    const removeItemsFromPrize = (
-      prize = [],
-      copyBoard = [],
-      previusPrizes = []
-    ) => {
-      let itemsRemove = [[prize[0][0], prize[0][1]]];
-      // 🧨 dynamite: the 8 surrounding cells
-      if (prize[1] === 6) {
-        const items = [
-          [-1, 0],
-          [-1, -1],
-          [0, -1],
-          [1, -1],
-          [1, 0],
-          [-1, 1],
-          [0, 1],
-          [1, 1],
-        ];
-
-        for (let i = 0; i < items.length; i++) {
-          const row = prize[0][0] + items[i][0];
-          const col = prize[0][1] + items[i][1];
-          if (copyBoard?.[row]?.[col]) {
-            itemsRemove.push([row, col]);
-          }
-        }
-      }
-
-      // 🪓 axe (row) or 🚀 rocket (column)
-      if (prize[1] === 7 || prize[1] === 8) {
-        const base = prize[0][prize[1] === 8 ? 1 : 0];
-        for (let counter = 0; counter < SIZE; counter++) {
-          const row = prize[1] === 7 ? base : counter;
-          const col = prize[1] === 7 ? counter : base;
-          if (copyBoard?.[row]?.[col]) {
-            itemsRemove.push([row, col]);
-          }
-        }
-      }
-
-      // 💣 bomb: 5x5 area
-      if (prize[1] === 9) {
-        const initialRow = prize[0][0] - 2;
-        const initialCol = prize[0][1] - 2;
-
-        for (let i = initialRow; i < initialRow + 5; i++) {
-          for (let c = initialCol; c < initialCol + 5; c++) {
-            if (copyBoard?.[i]?.[c]) {
-              itemsRemove.push([i, c]);
-            }
-          }
-        }
-      }
-
-      itemsRemove = uniqueValues(itemsRemove);
-      let newItemsRemove = [];
-      for (let i = 0; i < itemsRemove.length; i++) {
-        const position = itemsRemove[i];
-        const value = copyBoard[position[0]][position[1]].v;
-
-        if (itemIsPrize(value)) {
-          const isCurretPrize =
-            position[0] === prize[0][0] && position[1] === prize[0][1];
-          let prizeProcessed = false;
-
-          if (!isCurretPrize) {
-            for (let d = 0; d < previusPrizes.length; d++) {
-              const previusPosition = previusPrizes[d][0];
-
-              if (
-                previusPosition[0] === position[0] &&
-                previusPosition[1] === position[1]
-              ) {
-                prizeProcessed = true;
-                break;
-              }
-            }
-          }
-
-          if (!isCurretPrize && !prizeProcessed) {
-            newItemsRemove.push(
-              removeItemsFromPrize([position, value], copyBoard, [
-                ...previusPrizes,
-                ...[prize],
-              ])
-            );
-          }
-        }
-      }
-      itemsRemove = uniqueValues([...itemsRemove, ...newItemsRemove.flat()]);
-      return itemsRemove;
-    };
-
-    /**
-     * Swaps two pieces on screen (or puts them back).
-     */
-    const changePositionElements = (move = [], reverse = false) => {
-      for (let i = 0; i < 2; i++) {
-        addStyle($(`#t-${move[i].i}`), {
-          left: `${move[reverse ? i : +!i].l}px`,
-          top: `${move[reverse ? i : +!i].t}px`,
-        });
-      }
-    };
-
-    /**
-     * Floating "EXTRA MOVE!" label next to a new power-up.
-     */
-    const renderExtraMove = async (row = 0, col = 0) => {
-      const element = document.createElement("div");
-      const id = `ex-${rnd(1, 100000)}`;
-      element.innerHTML = "EXTRA MOVE!";
-      element.className = "df a c pa extra";
-      const posiblePositions = [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ];
-      for (let i = 0; i < posiblePositions.length; i++) {
-        const newRow = row + posiblePositions[i][0];
-        const newCol = col + posiblePositions[i][1];
-        if (newRow >= 0 && newRow < SIZE && newCol >= 0 && newCol < SIZE) {
-          element.style.left = Math.round(CELL * newCol) + "px";
-          element.style.top = Math.round(CELL * newRow) + "px";
-          break;
-        }
-      }
-      element.setAttribute("id", id);
-      if ($("bo")) {
-        $("bo").appendChild(element);
-        await delay(10);
-        classList($(`#${id}`), "s");
-        await delay(1000);
-        classList($(`#${id}`), "h");
-        await delay(500);
-        $(`#${id}`)?.remove();
-      }
-    };
-
-    /**
-     * Clears the matched cells, scores them, drops the remaining pieces,
-     * fills the gaps and checks for chain reactions.
-     */
-    const removeAnimateBoardElements = async (
-      copyBoard = [],
-      itemsRemove = [],
-      prizes = [],
-      move = []
-    ) => {
-      progress?.pause();
-      // Place the new power-ups
-      for (let i = 0; i < prizes.length; i++) {
-        copyBoard[prizes[i][0][0]][prizes[i][0][1]].v = prizes[i][1];
-        setHtml(
-          $(`#t-${copyBoard[prizes[i][0][0]][prizes[i][0][1]].i}`),
-          BOARD_ELEMENTS[prizes[i][1] - 1]
-        );
-
-        // Power-ups made by the player (not by falling pieces) give an extra move
-        if (itemIsPrize(prizes[i][1]) && move.length !== 0) {
-          renderExtraMove(prizes[i][0][0], prizes[i][0][1]);
-          userData[playerHasTurn].m++;
-          showMovements();
-        }
-      }
-
-      // Explode the cleared pieces
-      const originalItemsRemove = [];
-      for (let i = 0; i < itemsRemove.length; i++) {
-        const { i: id = 0 } = copyBoard[itemsRemove[i][0]][itemsRemove[i][1]];
-        originalItemsRemove.push(id);
-        classList($(`#t-${id}`), "h");
-        copyBoard[itemsRemove[i][0]][itemsRemove[i][1]].v = 0;
-      }
-
-      // Score
-      userData[playerHasTurn].p += itemsRemove.length;
-      setHtml(
-        $(`#scv-${playerHasTurn === "one" ? 1 : 2}`),
-        userData[playerHasTurn].p
-      );
-
-      playSound("b");
-
-      // New pieces avoid the most common type when it is already abundant
-      const newBoardItems = newBoard(
-        new Array(MAX)
-          .fill(null)
-          .map((_, i) => [i + 1, eBoard(copyBoard, i + 1).length])
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 1)
-          .filter((v) => v[1] >= 4)
-          .map((v) => v?.[0])
-      );
-
-      // Let the pieces fall into the empty cells
-      for (let i = 0; i < SIZE; i++) {
-        for (let c = 0; c < SIZE; c++) {
-          if (
-            c + 1 < SIZE &&
-            copyBoard[c][i].v &&
-            !copyBoard?.[c + 1]?.[i]?.v
-          ) {
-            for (let d = c; d >= 0; d--) {
-              if (d + 1 < SIZE && copyBoard?.[d]?.[i]?.v) {
-                copyBoard[d + 1][i].v = copyBoard[d][i].v;
-                copyBoard[d + 1][i].i = copyBoard[d][i].i;
-                copyBoard[d][i].v = 0;
-              }
-            }
-          }
-        }
-      }
-
-      // Empty cells per column (start height of the new pieces)
-      const spaces = [];
-      for (let i = 0; i < SIZE; i++) {
-        let counter = 0;
-        for (let c = 0; c < SIZE; c++) {
-          counter += +!copyBoard[c][i].v;
-        }
-        spaces.push(counter);
-      }
-
-      const positionsItemsRemove = [];
-      const newIndexItemsBoard = [];
-      let counterItems = 0;
-      // Fill the gaps, reusing the DOM nodes of the cleared pieces
-      for (let i = 0; i < SIZE; i++) {
-        for (let c = 0; c < SIZE; c++) {
-          if (!copyBoard[i][c].v) {
-            copyBoard[i][c].v = newBoardItems[i][c].v;
-            copyBoard[i][c].i = originalItemsRemove[counterItems];
-            newIndexItemsBoard.push([i, c]);
-            positionsItemsRemove.push({
-              i: originalItemsRemove[counterItems],
-              l: Math.round(CELL * c),
-              t: Math.round(CELL * (spaces[c] - i) * -1),
-            });
-
-            counterItems++;
-          }
-        }
-      }
-      // If no move is possible, drop a random power-up among the new pieces
-      if (!isValidBoard(copyBoard).isValid) {
-        const randomPosition = rnd(0, newIndexItemsBoard.length - 1);
-        const positions = newIndexItemsBoard[randomPosition];
-        copyBoard[positions[0]][positions[1]].v = rnd(7, 9);
-      }
-
-      await delay(100);
-      for (let i = 0; i < positionsItemsRemove.length; i++) {
-        classList($(`#t-${positionsItemsRemove[i].i}`), "v");
-        addStyle($(`#t-${positionsItemsRemove[i].i}`), {
-          left: `${positionsItemsRemove[i].l}px`,
-          top: `${positionsItemsRemove[i].t}px`,
-        });
-      }
-      await delay(100);
-      for (let i = 0; i < positionsItemsRemove.length; i++) {
-        classList($(`#t-${positionsItemsRemove[i].i}`), "h", "remove");
-      }
-
-      await delay(100);
-
-      // Fall animation
-      for (let i = 0; i < SIZE; i++) {
-        for (let c = 0; c < SIZE; c++) {
-          if (copyBoard[i][c].v) {
-            const item = $(`#t-${copyBoard[i][c].i}`);
-            if (hasClass(item, "v")) {
-              classList(item, "v", "remove");
-              setHtml(item, BOARD_ELEMENTS[copyBoard[i][c].v - 1]);
-            }
-
-            if (hasClass(item, "h")) {
-              classList(item, "h", "remove");
-            }
-
-            addStyle(item, {
-              left: `${copyBoard[i][c].l}px`,
-              top: `${copyBoard[i][c].t}px`,
-            });
-          }
-        }
-      }
-
-      BOARD = copyBoard;
-
-      await delay(200);
-      if (!progress) return;
-      const { itemsRemove: newItemsRemove = [], prizes: newPrizes = [] } =
-        validateMatch(BOARD);
-      if (newItemsRemove.length !== 0) {
-        removeAnimateBoardElements(BOARD, newItemsRemove, newPrizes);
-      } else {
-        if (userData[playerHasTurn].m === 0) {
-          progress.pause();
-          validateTurn();
-        } else {
-          runClock(false);
-          if (typeGame === 1 || playerHasTurn === "one") {
-            blockBoard();
-          }
-
-          if (typeGame === 2 && playerHasTurn === "two") {
-            scheduleBot();
-          }
-        }
-      }
-    };
-
-    const itemIsPrize = (value) => [6, 7, 8, 9].includes(value);
-
-    /**
-     * Tapping a power-up triggers it.
-     */
-    const validateClick = (element = {}) => {
-      if (itemIsPrize(element?.v)) {
-        blockBoard(true);
-        userData[playerHasTurn].m--;
-        showMovements();
-        removeAnimateBoardElements(
-          BOARD,
-          removeItemsFromPrize([[element.p.i, element.p.c], element.v], BOARD)
-        );
-      }
-    };
-
-    /**
-     * Swaps two neighbouring pieces and checks for a match.
-     */
-    const validateMove = async (move = []) => {
-      blockBoard(true);
-      changePositionElements(move);
-      const copyBoard = clone(BOARD);
-      const movesPrizes = [];
-      for (let i = 0; i < 2; i++) {
-        const row = move[i].p.i;
-        const col = move[i].p.c;
-        const value = move[+!i].v;
-        const id = move[+!i].i;
-        copyBoard[row][col] = {
-          ...copyBoard[row][col],
-          v: value,
-          i: id,
-        };
-
-        if (itemIsPrize(value)) {
-          movesPrizes.push([[row, col], value]);
-        }
-      }
-      await delay(200);
-      if (!progress) return;
-      let { itemsRemove = [], prizes = [] } = validateMatch(copyBoard);
-      // Moved power-ups go off at their new position
-      if (movesPrizes.length !== 0) {
-        for (let i = 0; i < movesPrizes.length; i++) {
-          itemsRemove = uniqueValues([
-            ...itemsRemove,
-            ...removeItemsFromPrize(movesPrizes[i], copyBoard),
-          ]);
-        }
-
-        itemsRemove = itemsRemove.filter(
-          (r) =>
-            !(
-              (
-                prizes?.find(
-                  (v) => v?.[0]?.[0] === r[0] && v?.[0]?.[1] === r[1]
-                ) || []
-              ).length !== 0
-            )
-        );
-      }
-
-      if (itemsRemove.length !== 0) {
-        userData[playerHasTurn].m--;
-        showMovements();
-        removeAnimateBoardElements(copyBoard, itemsRemove, prizes, move);
-      } else {
-        // No match: put the pieces back
-        changePositionElements(move, true);
-        if (typeGame === 2 && playerHasTurn === "two") {
-          scheduleBot();
-        } else {
-          blockBoard();
-        }
-      }
-    };
-
-    const RenderScore = () =>
-      `<div class="sc df a c f wi pa"><div class=scn><div class="df wi he">${newArray(
-        2,
-        (i) =>
-          `<div class="scv df a c" id=scv-${i + 1} ${inlineStyles({
-            background: userData[!i ? "one" : "two"].c,
-          })}>0</div>`
-      )}</div><div class="sci wi df a s">${newArray(
-        maxRounds,
-        (i) => `<div class="scin df a c" id=in-${i + 1}>${i + 1}</div>`
-      )}</div></div></div>`;
-
-    const RenderTurn = () => {
-      const Names = (name = "", id = 1) =>
-        `<div class="tuna" id="na-${id}" ${inlineStyles({
-          background: userData[id === 1 ? "one" : "two"].c,
-        })}>${esc(name)}</div>`;
-
-      const Turns = (p) =>
-        newArray(
-          2,
-          (i) =>
-            `<div class=tuni id=mov-${p}-${p === 2 ? +!i : i} ${inlineStyles({
-              background: userData[p === 1 ? "one" : "two"].c,
-            })}></div>`
-        );
-
-      return `<div class="tu wi pa"><div class="tun df a s wi">${Names(
-        userData.one.n
-      )}<div class=df>${newArray(
-        2,
-        (i) => `<div class=df>${Turns(i + 1)}</div>`
-      )}</div>${Names(
-        userData.two.n,
-        2
-      )}</div><div class="tup pr wi"><progress class="bp wi pr" value="100" max="100"></progress><div class="wi pa" id="tupl"></div></div></div>`;
-    };
-
-    const RenderTop = () =>
-      `<top class="wi pr">${RenderScore()}${RenderTurn()}</top>`;
-
-    const RenderBoard = () =>
-      `<bo class=pr>${BOARD.map((cell) =>
-        cell
-          .map(
-            (v) =>
-              `<div class="it df a c pa" id="t-${`${v.i}`}" ${inlineStyles({
-                left: `${v.l}px`,
-                top: `${v.t}px`,
-              })}>${BOARD_ELEMENTS[v.v - 1]}</div>`
-          )
-          .join("")
-      ).join("")}</bo>`;
-
-    const Overlay = () => `<div class="df a c wi he pa" id=ov></div>`;
-    const Messages = () => `<div class="df a c wi pa" id=msb></div>`;
-
-    setHtml(
-      $("#render"),
-      `<div class="ba df f wi he gm">${Messages()}${Overlay()}${Back()}${Sound()}${RenderTop()}${RenderBoard()}</div>`
-    );
-
-    /**
-     * Returns the cell under the given board coordinates.
-     */
-    const getIndexCell = ({ x = 0, y = 0 }) => {
-      const c = Math.floor(x / CELL);
-      const i = Math.floor(y / CELL);
-      return isValidIndex(i, c) ? BOARD[i][c] : undefined;
-    };
-
-    /**
-     * Pointer position in board (unscaled) coordinates.
-     */
-    const getPosition = (e) => {
-      const { left, top } = $("bo").getBoundingClientRect();
-      return {
-        x: (e.clientX - left) / scale,
-        y: (e.clientY - top) / scale,
-      };
-    };
-
-    // Board input (mouse, touch and pen through Pointer Events)
-    let eventMove = {};
-    const canPlay = () =>
-      typeGame === 1 || (typeGame === 2 && playerHasTurn === "one");
-    const handleEvent = {
-      start: (e) => {
-        if (e.button > 0 || !canPlay()) return;
-        const position = getPosition(e);
-        if (!getIndexCell(position)) return;
-        eventMove = { start: position, id: e.pointerId };
-        try {
-          $("bo").setPointerCapture(e.pointerId);
-        } catch (err) {
-          /* ignore */
-        }
-      },
-      move: (e) => {
-        if (!eventMove.start || eventMove.end || e.pointerId !== eventMove.id)
-          return;
-        const current = getPosition(e);
-        const dx = current.x - eventMove.start.x;
-        const dy = current.y - eventMove.start.y;
-        // A swipe of about a third of a cell picks the direction
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < CELL * 0.35) return;
-        const origin = getIndexCell(eventMove.start);
-        const dir =
-          Math.abs(dx) > Math.abs(dy)
-            ? [0, Math.sign(dx)]
-            : [Math.sign(dy), 0];
-        const target = BOARD?.[origin.p.i + dir[0]]?.[origin.p.c + dir[1]];
-        if (target) {
-          eventMove.end = current;
-          validateMove([origin, target]);
-        } else {
-          // Swiping off the board still triggers a power-up
-          validateClick(origin);
-          eventMove = { end: true };
-        }
-      },
-      end: (e) => {
-        if (eventMove.id !== undefined && e.pointerId !== eventMove.id) return;
-        if (eventMove.start && !eventMove.end && e.type === "pointerup") {
-          validateClick(getIndexCell(eventMove.start));
-        }
-        eventMove = {};
-      },
-    };
-
-    const board = $("bo");
-    $on(board, "pointerdown", handleEvent.start);
-    $on(board, "pointermove", handleEvent.move);
-    $on(board, "pointerup", handleEvent.end);
-    $on(board, "pointercancel", handleEvent.end);
-
-    playSound("c");
-    const initialCounter = 3;
-    setHtml($("#ov"), initialCounter);
-    const initialTimer = chronometer(
-      (counter) => {
-        setHtml($("#ov"), counter);
-        playSound("c");
-        if (counter === 0) {
-          $("#ov")?.remove();
-          validateTurn(true);
-        }
-      },
-      { base: initialCounter, int: 1000 }
-    );
-    initialTimer.start();
-
-    // Pause the clocks while the page is hidden
-    visibilityHooks = {
-      pause() {
-        if (paused) return;
-        paused = {
-          progress: progress?.running(),
-          initial: initialTimer.running(),
-          bot: botPending,
-        };
-        progress?.pause();
-        initialTimer.pause();
-        cancelPlayIA();
-      },
-      resume() {
-        if (!paused) return;
-        const p = paused;
-        paused = null;
-        if (p.progress) progress?.tick();
-        if (p.initial) initialTimer.tick();
-        if (p.bot) scheduleBot();
-      },
-    };
-
-    const exitGame = (screen = "Lobby") => {
-      visibilityHooks = null;
-      cancelPlayIA();
-      initialTimer.pause();
-      progress?.pause();
-      progress = null;
-      Screen(screen, userData);
-    };
-
-    $on($("#back"), "click", () =>
-      Modal.show({
-        icon: "⚠️",
-        txt: "<p>Leave this match?</p>",
-        yes: "LEAVE",
-        no: "STAY",
-        cb(answer) {
-          if (answer) exitGame();
-        },
-      })
-    );
-
-    $on($("#bso"), "click", () => {
-      localSound = !localSound;
-      savePropierties("sound", localSound ? "yes" : "no");
-      setHtml($("#bso"), localSound ? "🔈" : "🔇");
-    });
-  };
-
-  // -------------------------------------------------------------------------
-  // Menus
-  // -------------------------------------------------------------------------
-  const RenderListButtons = (btns = []) =>
-    `<div class="df a c f mBs">${btns
-      .map((v, i) => `<button id=el-${i} class="mB wi">${v}</button>`)
-      .join("")}</div>`;
-
-  const evenListButtons = (cb) =>
-    $$(".mBs > button").forEach((btn) =>
-      $on(btn, "click", (e) => cb(+e.currentTarget.id.split("-")[1]))
-    );
-
-  const Logo = () =>
-    `<div class="lg df a c f"><div class=sk>💀</div><h1><span>SKULL</span> <span>MATCH</span></h1></div>`;
-
-  const UserName = () =>
-    `<div class="wnuse wi df a c"><button class="mB pr" id=nuse title="Change your name">${esc(
-      getUser()[0]
-    )}</button></div>`;
-
-  const EndGame = (data) => {
-    const p1 = data.one.p;
-    const p2 = data.two.p;
-    const result = p1 === p2 ? "tie" : p1 > p2 ? "win" : "lose";
-    let title;
-    let icon;
-    let small = false;
-    if (result === "tie") {
-      title = "IT'S A TIE!";
-      icon = "👻";
-    } else if (data.mode === 2) {
-      title = result === "win" ? "YOU WIN!" : "YOU LOST!";
-      icon = result === "win" ? "🏆" : "☠️";
+    }
+    return moves;
+  }
+
+  // Quick value estimate of a move for the bot (first step plus one cascade guess)
+  function evaluate(g0, m) {
+    const g = cloneGrid(g0);
+    let step;
+    if (m.tap) step = detonateStep(g, m.tap[0], m.tap[1]);
+    else {
+      const pa = g[m.a[0]][m.a[1]], pb = g[m.b[0]][m.b[1]];
+      swapCells(g, m.a, m.b);
+      if (pa.p || pb.p) {
+        const set = new Set();
+        if (pa.p) set.add(m.b[0] * N + m.b[1]);
+        if (pb.p) set.add(m.a[0] * N + m.a[1]);
+        const blasts = chainBlasts(g, set, new Set());
+        step = { clear: set, created: [], blasts };
+      } else step = matchStep(g, [m.a, m.b]);
+    }
+    if (!step) return -1;
+    let v = step.clear.size + step.created.length * 6;
+    // pieces lower on the board shift more, small bonus for cascades potential
+    for (const k of step.clear) v += Math.floor(k / N) * 0.05;
+    return v;
+  }
+
+  function randomType(g, r, c) {
+    for (let tries = 0; tries < 20; tries++) {
+      const t = rnd(TYPES);
+      const left = c >= 2 && isPlain(g[r][c - 1]) && isPlain(g[r][c - 2]) && g[r][c - 1].t === t && g[r][c - 2].t === t;
+      const up = r >= 2 && isPlain(g[r - 1][c]) && isPlain(g[r - 2][c]) && g[r - 1][c].t === t && g[r - 2][c].t === t;
+      const sqr = r >= 1 && c >= 1 && isPlain(g[r - 1][c]) && isPlain(g[r][c - 1]) && isPlain(g[r - 1][c - 1]) &&
+        g[r - 1][c].t === t && g[r][c - 1].t === t && g[r - 1][c - 1].t === t;
+      if (!left && !up && !sqr) return t;
+    }
+    return rnd(TYPES);
+  }
+
+  function freshBoard(fromAbove) {
+    let g;
+    do {
+      g = [];
+      for (let r = 0; r < N; r++) { g.push([]); for (let c = 0; c < N; c++) g[r].push(null); }
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) g[r][c] = piece(randomType(g, r, c), null, r, c, fromAbove ? r - N - 1 : undefined);
+    } while (allMoves(g).length < 4);
+    return g;
+  }
+
+  // ── geometry & drawing ────────────────────────────
+  // Margini dal bordo (px CSS, come snake/blast-maze): tavola (con la cornice) e schede dei giocatori a EDGE
+  // e CARD_X dai bordi; riga in alto (round, ping) a HEAD_X dai lati e HEAD_Y dall'alto, lontana dagli angoli
+  // arrotondati del telefono e dai pulsanti pausa/audio (TOPBAR_W); in più la zona sicura (SAFE).
+  const EDGE = 16, CARD_X = 24, HEAD_X = 24, HEAD_Y = 16, FRAME = 8, TOPBAR_W = 96;
+  let SAFE = { t: 0, r: 0, b: 0, l: 0 }, safeEl = null;
+  function readSafe() {
+    if (!safeEl) {
+      safeEl = document.createElement('div');
+      safeEl.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+      document.body.appendChild(safeEl);
+    }
+    const cs = getComputedStyle(safeEl);
+    SAFE = { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    readSafe();
+    const landscape = W > H * 1.15;
+    const L = SAFE.l, R = W - SAFE.r, B = H - SAFE.b - EDGE - FRAME;   // B: fondo della tavola senza cornice
+    const mid = (L + R) / 2;
+    let S;
+    if (landscape) {
+      // schede dei giocatori ai due lati della tavola, round in alto a sinistra, barra del tempo sopra la tavola
+      const side = Math.min(200, Math.max(120, W * 0.18));
+      const top = SAFE.t + HEAD_Y + 18;
+      S = Math.min(B - top, R - L - (side + 22 + CARD_X) * 2);
+      const by = top + Math.max(0, (B - top - S) / 2);
+      geo = { landscape, side, S, cs: S / N, bx: mid - S / 2, by };
     } else {
-      title = `${esc(data[result === "win" ? "one" : "two"].n)} WINS!`;
-      icon = "🏆";
-      small = true;
+      // round in alto a sinistra accanto a pausa/audio, sotto le due schede, la barra del tempo e la tavola
+      const T = SAFE.t + HEAD_Y + 44 + 10;
+      S = Math.min(R - L - CARD_X * 2, B - T - 98);
+      const oy = Math.max(0, (B - T - 98 - S) / 2);
+      geo = { landscape, S, cs: S / N, bx: mid - S / 2, by: T + oy + 98, cardsY: T + oy };
     }
-    playSound(result === "lose" && data.mode === 2 ? "l" : "w");
-    setHtml(
-      $("#render"),
-      `<div class="ba df f a wi he"><div class="eg df a c f wi he">${Logo()}<h2${
-        small ? " class=sm" : ""
-      }>${title}</h2><span>${icon}</span><div class="egp df a c">${newArray(
-        2,
-        (i) =>
-          `<div class="egu wi"><div class=egn>${esc(
-            data[!i ? "one" : "two"].n
-          )}</div><div ${inlineStyles({
-            color: data[!i ? "one" : "two"].c,
-          })}>${data[!i ? "one" : "two"].p}</div></div>`
-      )}</div><button class=mB id=cancel>HOME</button></div></div>`
-    );
-    $on($("#cancel"), "click", () => Screen());
-  };
+  }
 
-  const Difficulty = () => {
-    setHtml(
-      $("#render"),
-      `<div class="ba df f a wi he menu"><div class="df a c f wi he">${Back()}${Logo()}<p class=hint>Choose the bot's difficulty</p>${RenderListButtons(
-        ["EASY", "MEDIUM", "HARD"]
-      )}</div></div>`
-    );
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
 
-    evenListButtons((type) => {
-      Screen("Game", {
-        typeGame: 2,
-        level: type + 1,
-        users: setOrder([getUser(), ["Bot", "bot"]]),
-      });
-    });
-
-    $on($("#back"), "click", () => Screen());
-  };
-
-  const Lobby = () => {
-    setHtml(
-      $("#render"),
-      `<div class="ba df f a wi he menu"><div class="df a c f wi he">
-      ${UserName()}${Logo()}${RenderListButtons([
-        "TWO PLAYERS",
-        "VS BOT",
-      ])}<p class=ab>by Jorge Rubiano</p></div></div>`
-    );
-
-    $on($("#nuse"), "click", () => {
-      Modal.show({
-        txt: "<h2>Your name</h2>",
-        yes: "SAVE",
-        no: "CANCEL",
-        input: getUser()[0],
-        cb(ok, value) {
-          const newName = (value || "").replace(/<\/?[^>]+(>|$)/g, "").trim();
-          if (ok && newName) {
-            const shortName =
-              newName.length > 10 ? newName.substring(0, 10) + "..." : newName;
-            savePropierties("name", shortName);
-            if ($("#nuse")) $("#nuse").textContent = shortName;
-          }
-        },
-      });
-    });
-
-    evenListButtons((type) => {
-      if (type === 0) {
-        return Screen("Game", {
-          typeGame: 1,
-          users: setOrder([getUser(), ["Guest", "guest"]]),
-        });
+  function drawIcon(t, cx, cy, s) {
+    const k = PIECE[t];
+    ctx.fillStyle = k.hi;
+    ctx.strokeStyle = k.hi;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    switch (t) {
+      case 0: { // skull
+        ctx.beginPath(); ctx.arc(cx, cy - s * 0.08, s * 0.3, Math.PI, 0); ctx.lineTo(cx + s * 0.3, cy + s * 0.05);
+        ctx.quadraticCurveTo(cx + s * 0.3, cy + s * 0.14, cx + s * 0.18, cy + s * 0.16);
+        ctx.lineTo(cx + s * 0.18, cy + s * 0.3); ctx.lineTo(cx - s * 0.18, cy + s * 0.3); ctx.lineTo(cx - s * 0.18, cy + s * 0.16);
+        ctx.quadraticCurveTo(cx - s * 0.3, cy + s * 0.14, cx - s * 0.3, cy + s * 0.05); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = PIECE[0].base;
+        ctx.beginPath(); ctx.ellipse(cx - s * 0.12, cy - s * 0.03, s * 0.075, s * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(cx + s * 0.12, cy - s * 0.03, s * 0.075, s * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(cx, cy + s * 0.06); ctx.lineTo(cx - s * 0.04, cy + s * 0.13); ctx.lineTo(cx + s * 0.04, cy + s * 0.13); ctx.fill();
+        ctx.fillRect(cx - s * 0.07, cy + s * 0.2, s * 0.03, s * 0.1); ctx.fillRect(cx + s * 0.04, cy + s * 0.2, s * 0.03, s * 0.1);
+        break;
       }
-      Screen("Difficulty");
-    });
-  };
+      case 1: { // pumpkin
+        for (const [dx, rx] of [[-0.14, 0.17], [0.14, 0.17], [0, 0.17]]) {
+          ctx.beginPath(); ctx.ellipse(cx + dx * s, cy + s * 0.05, rx * s, s * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.strokeStyle = PIECE[1].base; ctx.lineWidth = s * 0.03;
+        ctx.beginPath(); ctx.moveTo(cx - s * 0.07, cy - s * 0.17); ctx.quadraticCurveTo(cx - s * 0.1, cy + s * 0.05, cx - s * 0.07, cy + s * 0.27); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx + s * 0.07, cy - s * 0.17); ctx.quadraticCurveTo(cx + s * 0.1, cy + s * 0.05, cx + s * 0.07, cy + s * 0.27); ctx.stroke();
+        ctx.fillStyle = '#7bd06b';
+        rr(cx - s * 0.035, cy - s * 0.32, s * 0.07, s * 0.13, s * 0.03); ctx.fill();
+        break;
+      }
+      case 2: { // bat
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - s * 0.06);
+        ctx.quadraticCurveTo(cx - s * 0.2, cy - s * 0.24, cx - s * 0.38, cy - s * 0.1);
+        ctx.quadraticCurveTo(cx - s * 0.3, cy - s * 0.02, cx - s * 0.32, cy + s * 0.1);
+        ctx.quadraticCurveTo(cx - s * 0.22, cy + s * 0.02, cx - s * 0.15, cy + s * 0.12);
+        ctx.quadraticCurveTo(cx - s * 0.08, cy + s * 0.04, cx, cy + s * 0.16);
+        ctx.quadraticCurveTo(cx + s * 0.08, cy + s * 0.04, cx + s * 0.15, cy + s * 0.12);
+        ctx.quadraticCurveTo(cx + s * 0.22, cy + s * 0.02, cx + s * 0.32, cy + s * 0.1);
+        ctx.quadraticCurveTo(cx + s * 0.3, cy - s * 0.02, cx + s * 0.38, cy - s * 0.1);
+        ctx.quadraticCurveTo(cx + s * 0.2, cy - s * 0.24, cx, cy - s * 0.06);
+        ctx.fill();
+        ctx.beginPath(); ctx.arc(cx, cy - s * 0.04, s * 0.1, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(cx - s * 0.08, cy - s * 0.1); ctx.lineTo(cx - s * 0.06, cy - s * 0.2); ctx.lineTo(cx - s * 0.02, cy - s * 0.12);
+        ctx.moveTo(cx + s * 0.08, cy - s * 0.1); ctx.lineTo(cx + s * 0.06, cy - s * 0.2); ctx.lineTo(cx + s * 0.02, cy - s * 0.12); ctx.fill();
+        ctx.fillStyle = '#ffd23f';
+        ctx.beginPath(); ctx.arc(cx - s * 0.04, cy - s * 0.05, s * 0.022, 0, Math.PI * 2); ctx.arc(cx + s * 0.04, cy - s * 0.05, s * 0.022, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 3: { // ghost
+        ctx.beginPath();
+        ctx.arc(cx, cy - s * 0.06, s * 0.22, Math.PI, 0);
+        ctx.lineTo(cx + s * 0.22, cy + s * 0.26);
+        for (let i = 0; i < 4; i++) {
+          const x0 = cx + s * 0.22 - (i + 0.5) * s * 0.11;
+          ctx.quadraticCurveTo(x0, cy + s * (i % 2 ? 0.32 : 0.18), x0 - s * 0.055, cy + s * 0.26);
+        }
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = PIECE[3].base;
+        ctx.beginPath(); ctx.ellipse(cx - s * 0.08, cy - s * 0.06, s * 0.04, s * 0.06, 0, 0, Math.PI * 2); ctx.ellipse(cx + s * 0.08, cy - s * 0.06, s * 0.04, s * 0.06, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(cx, cy + s * 0.08, s * 0.05, s * 0.04, 0, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 4: { // potion
+        ctx.beginPath(); ctx.arc(cx, cy + s * 0.1, s * 0.2, 0, Math.PI * 2); ctx.fill();
+        rr(cx - s * 0.07, cy - s * 0.24, s * 0.14, s * 0.2, s * 0.03); ctx.fill();
+        ctx.fillStyle = '#c9a477'; rr(cx - s * 0.09, cy - s * 0.31, s * 0.18, s * 0.08, s * 0.03); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.55)';
+        ctx.beginPath(); ctx.arc(cx - s * 0.07, cy + s * 0.04, s * 0.05, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + s * 0.06, cy + s * 0.16, s * 0.025, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      default: { // moon
+        ctx.beginPath(); ctx.arc(cx, cy, s * 0.27, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = PIECE[5].base;
+        ctx.beginPath(); ctx.arc(cx + s * 0.13, cy - s * 0.08, s * 0.22, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = PIECE[5].hi;
+        ctx.beginPath(); ctx.arc(cx + s * 0.2, cy + s * 0.18, s * 0.035, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
 
-  const Screen = (screen = "Lobby", params = {}) => {
-    const Handler = {
-      Game,
-      EndGame,
-      Lobby,
-      Difficulty,
+  function drawPower(p, cx, cy, s, tt) {
+    const pulse = 1 + Math.sin(tt * 6) * 0.04;
+    ctx.fillStyle = C.power;
+    ctx.beginPath(); ctx.arc(cx, cy, s * 0.4 * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffe2a8';
+    ctx.beginPath(); ctx.arc(cx, cy, s * 0.29, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = C.powerInk;
+    ctx.strokeStyle = C.powerInk;
+    ctx.lineWidth = s * 0.06;
+    ctx.lineCap = 'round';
+    const a = s * 0.2;
+    if (p === 'h' || p === 'v') {
+      ctx.save(); ctx.translate(cx, cy); if (p === 'v') ctx.rotate(Math.PI / 2);
+      ctx.beginPath(); ctx.moveTo(-a, 0); ctx.lineTo(a, 0); ctx.stroke();
+      for (const sgn of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(sgn * (a + s * 0.04), 0); ctx.lineTo(sgn * (a - s * 0.08), -s * 0.1); ctx.lineTo(sgn * (a - s * 0.08), s * 0.1); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    } else if (p === 'bomb') {
+      ctx.beginPath(); ctx.arc(cx - s * 0.02, cy + s * 0.04, s * 0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = s * 0.04;
+      ctx.beginPath(); ctx.moveTo(cx + s * 0.08, cy - s * 0.08); ctx.quadraticCurveTo(cx + s * 0.14, cy - s * 0.18, cx + s * 0.2, cy - s * 0.15); ctx.stroke();
+      ctx.fillStyle = '#e8492b';
+      ctx.beginPath(); ctx.arc(cx + s * 0.21, cy - s * 0.16, s * 0.035 * pulse, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(tt * 1.5);
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const rad = i % 2 ? s * 0.07 : s * 0.21;
+        const ang = (i / 8) * Math.PI * 2;
+        ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+      }
+      ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+  }
+
+  function cellXY(x, y) { return [geo.bx + (x + 0.5) * geo.cs, geo.by + (y + 0.5) * geo.cs]; }
+  // solo vista, come snake (ord/colorOf): online "You" ha sempre il colore del primo giocatore e sta per primo
+  // (a sinistra o sopra), anche per l'ospite; logica e dati inviati restano per lato (0 = host, 1 = ospite)
+  const colorOf = i => (mode === 'online' && mySide() === 1 ? 1 - i : i);
+  const ord = () => (mode === 'online' && mySide() === 1 ? [1, 0] : [0, 1]);
+  function pColor(i) { return colorOf(i) === 0 ? C.p1 : C.p2; }
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+
+    const sx = shake ? (Math.random() - 0.5) * shake : 0;
+    const sy = shake ? (Math.random() - 0.5) * shake : 0;
+    ctx.save(); ctx.translate(sx, sy);
+
+    const { bx, by, S, cs } = geo;
+    ctx.fillStyle = C.board;
+    rr(bx - FRAME, by - FRAME, S + FRAME * 2, S + FRAME * 2, 18); ctx.fill();
+    const playing = phase === 'idle' || phase === 'busy';
+    ctx.strokeStyle = playing ? pColor(current) : C.edge;
+    ctx.lineWidth = 2; ctx.stroke();
+
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      ctx.fillStyle = (r + c) % 2 ? C.slot : C.slotHi;
+      rr(bx + c * cs + 2, by + r * cs + 2, cs - 4, cs - 4, cs * 0.18); ctx.fill();
+    }
+
+    if (selected) {
+      ctx.strokeStyle = C.select; ctx.lineWidth = 3;
+      rr(bx + selected[1] * cs + 3, by + selected[0] * cs + 3, cs - 6, cs - 6, cs * 0.18); ctx.stroke();
+    }
+
+    ctx.save();
+    rr(bx - 4, by - 4, S + 8, S + 8, 14); ctx.clip();
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const p = grid[r] && grid[r][c];
+      if (p) drawPiece(p);
+    }
+    for (const p of dying) drawPiece(p);
+    ctx.restore();
+
+    if (cursor && isHumanTurn()) {
+      ctx.strokeStyle = pColor(current); ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
+      rr(bx + cursor[1] * cs + 1, by + cursor[0] * cs + 1, cs - 2, cs - 2, cs * 0.2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    for (const q of particles) {
+      ctx.globalAlpha = Math.max(0, q.life / q.max);
+      ctx.fillStyle = q.color;
+      ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    for (const f of floats) {
+      ctx.globalAlpha = Math.min(1, f.life * 2);
+      const fs = Math.round(cs * 0.4);
+      ctx.font = '800 ' + fs + 'px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const w = ctx.measureText(f.text).width + fs * 0.8;
+      ctx.fillStyle = C.bannerBg; rr(f.x - w / 2, f.y - fs * 0.7, w, fs * 1.4, fs * 0.5); ctx.fill();
+      ctx.fillStyle = pColor(f.who);
+      ctx.fillText(f.text, f.x, f.y + 1);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    drawHud();
+
+    if (banner && banner.t > 0) {
+      const a = Math.min(1, banner.t * 2.5);
+      ctx.globalAlpha = a;
+      const bw = Math.min(S, 320), bh = 54;
+      const x = bx + S / 2 - bw / 2, y = by + S / 2 - bh / 2;   // centrata sulla tavola
+      ctx.fillStyle = C.bannerBg; rr(x, y, bw, bh, 16); ctx.fill();
+      ctx.strokeStyle = banner.color(); ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = banner.color(); ctx.font = '800 20px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(banner.text, bx + S / 2, y + bh / 2 + 1);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function drawPiece(p) {
+    const cs = geo.cs;
+    const [cx, cy] = cellXY(p.x, p.y);
+    const s = cs * (p.die ? Math.max(0, 1 - p.die) : p.s);
+    if (s <= 0.5) return;
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (p.die) ctx.rotate(p.die * 0.8);
+    ctx.translate(-cx, -cy);
+    if (p.p) drawPower(p.p, cx, cy, s, clock);
+    else {
+      ctx.fillStyle = PIECE[p.t].base;
+      ctx.beginPath(); ctx.arc(cx, cy, s * 0.4, 0, Math.PI * 2); ctx.fill();
+      drawIcon(p.t, cx, cy, s);
+    }
+    ctx.restore();
+  }
+
+  function mySide() { return mode === 'online' && net ? net.side : 0; }
+  function names() {
+    if (mode === 'bot') return ['You', 'Computer'];
+    if (mode === 'online') return mySide() === 0 ? ['You', 'Rival'] : ['Rival', 'You'];
+    return ['Player 1', 'Player 2'];
+  }
+  function turnText(who) {
+    const nm = names();
+    return nm[who] === 'You' ? 'Your turn' : nm[who] + "'s turn";
+  }
+
+  function drawHud() {
+    if (phase === 'menu') return;
+    const nm = names();
+    const { bx, by, S } = geo;
+    ctx.textBaseline = 'middle';
+    if (geo.landscape) {
+      const sw = geo.side;
+      const [a, b] = ord();
+      card(a, bx - sw - 22, by + S / 2 - 70, sw, 140, nm[a]);
+      card(b, bx + S + 22, by + S / 2 - 70, sw, 140, nm[b]);
+      roundLabel(bx - FRAME - 12);
+      timerBar(bx, by - 18, S);
+    } else {
+      const top = geo.cardsY, cx = bx + S / 2;
+      const cw = Math.min((S - 12) / 2, 200);
+      const [a, b] = ord();
+      card(a, cx - cw - 6, top, cw, 72, nm[a]);
+      card(b, cx + 6, top, cw, 72, nm[b]);
+      roundLabel(W - SAFE.r - HEAD_X - TOPBAR_W - 12);
+      timerBar(bx, by - 16, S);
+    }
+  }
+  function card(i, x, y, w, h, name) {
+    const col = pColor(i);
+    const on = current === i && phase !== 'over';
+    ctx.fillStyle = on ? C.cardOn : C.cardOff;
+    rr(x, y, w, h, 16); ctx.fill();
+    ctx.strokeStyle = on ? col : C.edge; ctx.lineWidth = on ? 2 : 1; ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = col; ctx.font = '700 13px system-ui, sans-serif';
+    ctx.fillText(name.toUpperCase(), x + w / 2, y + h * 0.22);
+    ctx.fillStyle = C.text; ctx.font = '800 ' + Math.round(h * 0.36) + 'px system-ui, sans-serif';
+    ctx.fillText(String(scores[i]), x + w / 2, y + h * 0.55);
+    if (on) {
+      const n = Math.max(movesLeft, 0);
+      const dot = 7, gap = 6, total = n * dot * 2 + (n - 1) * gap;
+      ctx.fillStyle = col;
+      for (let k = 0; k < n; k++) {
+        ctx.beginPath(); ctx.arc(x + w / 2 - total / 2 + dot + k * (dot * 2 + gap), y + h * 0.86, dot * 0.7, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+  // riga in alto a sinistra (lontana dagli angoli arrotondati): se non ci sta fino a maxX, si accorcia
+  function roundLabel(maxX) {
+    const x = SAFE.l + HEAD_X, y = SAFE.t + HEAD_Y + 10;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = C.muted; ctx.font = '700 14px system-ui, sans-serif';
+    const r = Math.min(round, ROUNDS), ping = mode === 'online' && net && net.ping ? net.ping : 0;
+    const opts = ping
+      ? ['ROUND ' + r + ' / ' + ROUNDS + '  ·  PING ' + ping + ' MS', 'ROUND ' + r + '/' + ROUNDS + ' · ' + ping + ' MS', r + '/' + ROUNDS + ' · ' + ping + ' MS']
+      : ['ROUND ' + r + ' / ' + ROUNDS, 'ROUND ' + r + '/' + ROUNDS, r + '/' + ROUNDS];
+    const t = opts.find(o => x + ctx.measureText(o).width <= maxX) || opts[opts.length - 1];
+    ctx.fillText(t, x, y);
+  }
+  function timerBar(x, y, w) {
+    const f = Math.max(0, timeLeft / TURN_SECONDS);
+    ctx.fillStyle = C.track; rr(x, y, w, 6, 3); ctx.fill();
+    if (phase === 'idle' && (mode !== 'bot' || current === 0)) {
+      ctx.fillStyle = f < 0.25 ? C.warn : pColor(current);
+      rr(x, y, Math.max(6, w * f), 6, 3); ctx.fill();
+    }
+  }
+
+  // ── effects ───────────────────────────────────────
+  let dying = [];
+  function burst(r, c, color, n) {
+    const [x, y] = cellXY(c, r);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 180;
+      particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 2 + Math.random() * 3, life: 0.6, max: 0.6, color });
+    }
+  }
+  function showBanner(text, colorFn) { banner = { text, color: colorFn, t: 1.1 }; }
+
+  // ── turn flow ─────────────────────────────────────
+  function isHumanTurn() {
+    if (phase !== 'idle') return false;
+    if (mode === 'duo') return true;
+    if (mode === 'online') return !!net && current === net.side;
+    return current === 0;
+  }
+
+  async function applyStep(step, chain, who) {
+    const token = matchToken;
+    let gained = 0;
+    for (const b of step.blasts) burst(b.r, b.c, '#ffb84d', 26);
+    if (step.blasts.length) { sfx.boom(); shake = Math.min(14, 6 + step.blasts.length * 3); }
+    else sfx.clear(chain);
+    for (const key of step.clear) {
+      const r = Math.floor(key / N), c = key % N;
+      const p = grid[r][c];
+      if (!p) continue;
+      gained++;
+      p.die = 0.001;
+      dying.push(p);
+      grid[r][c] = null;
+      burst(r, c, p.p ? '#ffd27a' : PIECE[p.t].hi, 5);
+    }
+    for (const cr of step.created) {
+      const old = grid[cr.r][cr.c];
+      if (old) { old.p = cr.kind; old.t = -1; old.s = 1.25; }
+    }
+    if (step.created.length) sfx.power();
+    scores[who] += gained;
+    if (gained) {
+      let sx = 0, sy = 0;
+      for (const key of step.clear) { sx += key % N; sy += Math.floor(key / N); }
+      const [fx, fy] = cellXY(sx / step.clear.size, sy / step.clear.size);
+      floats.push({ text: '+' + gained, x: fx, y: fy, life: 1, who });
+    }
+    await wait(230);
+    if (token !== matchToken) return 0;
+    dying = [];
+    gravity();
+    await settle();
+    return step.created.length;
+  }
+
+  function gravity() {
+    for (let c = 0; c < N; c++) {
+      let write = N - 1;
+      for (let r = N - 1; r >= 0; r--) {
+        const p = grid[r][c];
+        if (p) { if (write !== r) { grid[write][c] = p; grid[r][c] = null; } write--; }
+      }
+      let k = 0;
+      for (let r = write; r >= 0; r--) { k++; grid[r][c] = piece(rnd(TYPES), null, r, c, -k - 0.2); }
+    }
+  }
+
+  async function cascade(who, first) {
+    const token = matchToken;
+    let powers = 0, chain = 0;
+    let step = first;
+    while (step) {
+      powers += await applyStep(step, chain++, who);
+      if (token !== matchToken) return powers;
+      step = matchStep(grid, null);
+    }
+    return powers;
+  }
+
+  // a move is valid if it sets off a power-up or lines up 3 or more
+  function validMove(g, m) {
+    if (!m) return false;
+    if (m.tap) { const p = g[m.tap[0]] && g[m.tap[0]][m.tap[1]]; return !!(p && p.p); }
+    if (!m.a || !m.b || !adjacent(m.a, m.b)) return false;
+    const pa = g[m.a[0]] && g[m.a[0]][m.a[1]], pb = g[m.b[0]] && g[m.b[0]][m.b[1]];
+    if (!pa || !pb) return false;
+    if (pa.p || pb.p) return true;
+    swapCells(g, m.a, m.b);
+    const ok = findGroups(g).length > 0;
+    swapCells(g, m.a, m.b);
+    return ok;
+  }
+
+  async function doMove(m) {
+    const token = matchToken;
+    const who = current;
+    if (m.end) {   // time ran out (online: decided by the host)
+      phase = 'busy'; selected = null;
+      showBanner("Time's up", () => C.warn);
+      await endTurn();
+      return;
+    }
+    phase = 'busy';
+    selected = null;
+    let step = null;
+    if (m.tap) {
+      step = detonateStep(grid, m.tap[0], m.tap[1]);
+    } else {
+      const pa = grid[m.a[0]][m.a[1]], pb = grid[m.b[0]][m.b[1]];
+      if (!pa || !pb) { phase = 'idle'; return; }
+      swapCells(grid, m.a, m.b);
+      sfx.swap();
+      await settle();
+      if (token !== matchToken) return;
+      if (pa.p || pb.p) {
+        const set = new Set();
+        if (pa.p) set.add(m.b[0] * N + m.b[1]);
+        if (pb.p) set.add(m.a[0] * N + m.a[1]);
+        const blasts = chainBlasts(grid, set, new Set());
+        step = { clear: set, created: [], blasts };
+      } else {
+        step = matchStep(grid, [m.a, m.b]);
+        if (!step) {
+          sfx.bad();
+          swapCells(grid, m.a, m.b);
+          await settle();
+          if (token !== matchToken) return;
+          phase = 'idle';
+          return;
+        }
+      }
+    }
+    const powers = await cascade(who, step);
+    if (token !== matchToken) return;
+    movesLeft = Math.min(MAX_MOVES, movesLeft - 1 + powers);
+    if (powers) floats.push({ text: '+' + powers + ' move' + (powers > 1 ? 's' : ''), x: geo.bx + geo.S / 2, y: geo.by + geo.S / 2, life: 1.2, who });
+    if (allMoves(grid).length === 0) await reshuffle();
+    if (token !== matchToken) return;
+    if (movesLeft <= 0) await endTurn();
+    else { phase = 'idle'; botMaybe(); }
+  }
+
+  async function reshuffle() {
+    const token = matchToken;
+    showBanner('No moves: new board', () => C.gold);
+    await wait(700);
+    if (token !== matchToken) return;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (grid[r][c]) { grid[r][c].die = 0.001; dying.push(grid[r][c]); }
+    await wait(250);
+    if (token !== matchToken) return;
+    dying = [];
+    grid = freshBoard(true);
+    await settle();
+  }
+
+  async function endTurn() {
+    const token = matchToken;
+    phase = 'busy';
+    selected = null;
+    if (current === 1) round++;
+    if (round > ROUNDS) { finishMatch(); return; }
+    current = 1 - current;
+    movesLeft = MOVES_PER_TURN;
+    timeLeft = TURN_SECONDS;
+    sfx.turn();
+    const who = current;
+    showBanner(turnText(who), () => pColor(who));
+    await wait(650);
+    if (token !== matchToken) return;
+    phase = 'idle';
+    botMaybe();
+  }
+
+  function finishMatch() {
+    phase = 'over';
+    selected = null;
+    const nm = names();
+    const [a, b] = scores;
+    let title, text, win;
+    if (mode === 'bot') {
+      const st = store.get('stats-' + level, { w: 0, l: 0 });
+      if (a > b) st.w++; else if (b > a) st.l++;
+      store.set('stats-' + level, st);
+      title = a === b ? 'A draw!' : a > b ? 'You win!' : 'The computer wins';
+      text = a + ' – ' + b + '\n' + LEVELS[level] + ': ' + st.w + ' wins · ' + st.l + ' losses';
+      win = a >= b;
+    } else if (mode === 'online') {
+      const me = net ? net.side : 0, mine = scores[me], theirs = scores[1 - me];
+      title = mine === theirs ? 'A draw!' : mine > theirs ? 'You win!' : 'Your rival wins';
+      text = 'You ' + mine + ' – ' + theirs + ' Rival';
+      win = mine >= theirs;
+    } else {
+      title = a === b ? 'A draw!' : (a > b ? nm[0] : nm[1]) + ' wins!';
+      text = a + ' – ' + b;
+      win = true;
+    }
+    sfx.end(win);
+    if (mode === 'online') {
+      showActions('Match over', title, text, 'Rematch', askRematch, 'Leave', () => { leaveOnline(); openMenu(); });
+    } else {
+      showActions('Match over', title, text, 'Play again', () => startMatch(mode, level), 'Main menu', openMenu);
+    }
+  }
+
+  // ── computer player ───────────────────────────────
+  let botTimer = 0;
+  function botMaybe() {
+    if (mode !== 'bot' || current !== 1 || phase !== 'idle') return;
+    botTimer = 0.75 + Math.random() * 0.5;
+  }
+  function botPlay() {
+    const moves = allMoves(grid);
+    if (!moves.length) return;
+    const scored = moves.map(m => ({ m, v: evaluate(grid, m) })).filter(x => x.v > 0);
+    if (!scored.length) return;
+    scored.sort((p, q) => q.v - p.v);
+    let pick;
+    if (level === 0) pick = scored[Math.floor(Math.random() * scored.length * 0.8)];
+    else if (level === 1) pick = scored[Math.floor(Math.random() * Math.min(4, scored.length))];
+    else pick = scored[0];
+    const m = pick.m;
+    selected = m.tap ? m.tap : m.a;
+    const token = matchToken;
+    setTimeout(() => { if (token === matchToken && phase === 'idle' && current === 1 && mode === 'bot') doMove(m); }, 260);
+  }
+
+  // ── online ────────────────────────────────────────
+  // The host (teal, plays first) is the referee: it numbers every action (move or time-out) and
+  // sends it to the guest; refills use a random seed per action, so both boards stay identical.
+  // The guest plays its own moves at once and asks the host to confirm them. After every action
+  // the host also sends a full snapshot: if the two screens ever disagree, the guest takes it.
+  const PCODE = { h: 'h', v: 'v', charge: 'c', bomb: 'b' };
+  const PDECODE = { h: 'h', v: 'v', c: 'charge', b: 'bomb' };
+  const WAIT_AFTER = 9000, GIVE_UP_AFTER = 30000, AWAY_LIMIT = 15000;
+  function encode() {
+    let s = '';
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const p = grid[r][c];
+      s += !p ? '.' : p.p ? PCODE[p.p] : String(p.t);
+    }
+    return s;
+  }
+  function decode(s, fromAbove) {
+    const g = [];
+    for (let r = 0; r < N; r++) {
+      g.push([]);
+      for (let c = 0; c < N; c++) {
+        const ch = s[r * N + c];
+        const from = fromAbove ? r - N - 1 : undefined;
+        if (ch >= '0' && ch <= '9') g[r].push(piece(Number(ch), null, r, c, from));
+        else if (PDECODE[ch]) g[r].push(piece(-1, PDECODE[ch], r, c, from));
+        else g[r].push(piece(rnd(TYPES), null, r, c, from));
+      }
+    }
+    return g;
+  }
+  const moveKey = m => JSON.stringify(m.end ? { end: 1 } : m.tap ? { tap: m.tap } : { a: m.a, b: m.b });
+  function cleanMove(m) {
+    const cell = v => Array.isArray(v) && v.length === 2 && v.every(x => Number.isInteger(x) && x >= 0 && x < N) ? [v[0], v[1]] : null;
+    if (!m || typeof m !== 'object') return null;
+    if (m.end) return { end: 1 };
+    if (m.tap) { const t = cell(m.tap); return t ? { tap: t } : null; }
+    const a = cell(m.a), b = cell(m.b);
+    return a && b ? { a, b } : null;
+  }
+
+  function sendMsg(k, d) {
+    if (!room) return;
+    if (!room.sendDirect({ k, d }, { reliable: true })) room.send(k, d).catch(() => {});
+  }
+  function heard() {
+    if (!net) return;
+    net.lastSeen = performance.now();
+    if (net.waiting) {
+      net.waiting = false;
+      if (net.restore) { const fn = net.restore; net.restore = null; fn(); }
+    }
+  }
+
+  function startOnline(r) {
+    leaveOnline();
+    room = r;
+    mode = 'online';
+    net = {
+      host: r.isHost, side: r.isHost ? 0 : 1, mid: 0, seed: 0, applied: 0,
+      queue: {}, log: {}, reqs: [], busy: false, resyncAt: 0, snap: null, snapAt: 0,
+      again: new Set(), lastSeen: performance.now(), waiting: false, restore: null,
+      hb: 0, ping: 0, pingSent: {}, timers: [],
     };
-    if (Modal.isOpen()) Modal.hide();
-    Handler[screen](params);
-  };
-
-  // -------------------------------------------------------------------------
-  // Responsive scaling: pick the layout (portrait/landscape) that gives the
-  // biggest board, then scale and centre it in the window.
-  // -------------------------------------------------------------------------
-  const onWindowResize = () => {
-    const root = $("#root");
-    const W = document.documentElement.clientWidth || window.innerWidth;
-    const H = document.documentElement.clientHeight || window.innerHeight;
-    const sP = Math.min(W / PORTRAIT.w, H / PORTRAIT.h);
-    const sL = Math.min(W / LANDSCAPE.w, H / LANDSCAPE.h);
-    const landscape = sL > sP * 1.05;
-    const size = landscape ? LANDSCAPE : PORTRAIT;
-    scale = landscape ? sL : sP;
-    classList(root, "L", landscape ? "add" : "remove");
-    // Use any spare vertical space (taller HUD / centred board)
-    const h = Math.max(size.h, Math.floor((H / scale) * 100) / 100);
-    root.style.setProperty("--w", `${size.w}px`);
-    root.style.setProperty("--h", `${h}px`);
-    const x = Math.round((W - size.w * scale) / 2);
-    const y = Math.round((H - h * scale) / 2);
-    root.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
-    document.documentElement.style.setProperty("--s", scale);
-    classList(root, "ready");
-  };
-
-  if (!getValueFromCache("name")) {
-    savePropierties("name", `Zombie ${rnd(100, 999)}`);
+    if (net.host) r.markPlaying();
+    const handle = (k, d) => {
+      if (!net) return;
+      heard();
+      if (k === 'hb') { if (d && typeof d.p === 'number') sendMsg('hb-r', { p: d.p }); return; }
+      if (k === 'hb-r') { if (d && net.pingSent[d.p]) { net.ping = Math.round(performance.now() - net.pingSent[d.p]); delete net.pingSent[d.p]; } return; }
+      if (net.host) {
+        if (k === 'req' && d && Number.isInteger(d.n)) { const m = cleanMove(d.m); if (m && !m.end) net.reqs.push({ n: d.n, m }); }
+        else if (k === 'hi') hostSnap();
+        else if (k === 'again') { net.again.add('guest'); maybeRematch(); }
+      } else {
+        if (k === 'act' && d && Number.isInteger(d.n) && d.mid === net.mid) {
+          const m = cleanMove(d.m); if (!m) return;
+          if (d.n <= net.applied) {
+            if (net.log[d.n] && net.log[d.n] !== moveKey(m)) net.resyncAt = performance.now();
+            delete net.log[d.n];
+          } else net.queue[d.n] = m;
+        } else if (k === 'rej') net.resyncAt = performance.now();
+        else if (k === 'snap' && d && typeof d.g === 'string' && d.g.length === N * N) guestSnap(d);
+      }
+    };
+    r.on('direct-message', m => { if (m && typeof m.k === 'string') handle(m.k, m.d); });
+    r.on('event', e => { if (!e.mine) handle(e.type, e.d); });
+    r.on('state', s => { if (net && !net.host && s) handle('snap', s); });
+    r.on('players-data', all => { for (const uid in all) if (uid !== r.uid && all[uid]) heard(); });
+    r.on('player-left', () => leftAlone('Your rival left the match.'));
+    r.on('closed', ev => { if (ev && ev.reason !== 'left') leftAlone('The match was closed.'); });
+    // heartbeat every 2 s (nothing else moves while a player is thinking) + ping
+    net.timers.push(setInterval(() => {
+      if (!net || !room) return;
+      net.hb++;
+      net.pingSent[net.hb] = performance.now();
+      for (const k in net.pingSent) if (Number(k) < net.hb - 5) delete net.pingSent[k];
+      if (!room.sendDirect({ k: 'hb', d: { p: net.hb } })) room.send('hb', { p: net.hb }).catch(() => {});
+      room.setMine({ hb: net.hb }).catch(() => {});
+    }, 2000));
+    net.timers.push(setInterval(watchdog, 500));
+    hideOverlay();
+    if (net.host) newOnlineMatch();
+    else {
+      // wait for the host's board
+      matchToken++; waiters = []; phase = 'busy'; scores = [0, 0]; current = 0; round = 1;
+      movesLeft = MOVES_PER_TURN; timeLeft = TURN_SECONDS; selected = null; cursor = null;
+      showBanner('Getting the board…', () => C.muted);
+      sendMsg('hi', null);
+      if (r.state) handle('snap', r.state);
+    }
   }
 
-  setHtml($("#root"), `<div id=render class="df c"></div>`);
-  // The modal lives outside #root so its backdrop covers the whole window
-  document.body.insertAdjacentHTML("beforeend", Modal.render());
-  Modal.events();
-  $on(document, "contextmenu", (e) => e.preventDefault());
-  $on(window, "resize", onWindowResize);
-  $on(window, "orientationchange", () => setTimeout(onWindowResize, 100));
-  if (window.visualViewport) {
-    $on(window.visualViewport, "resize", onWindowResize);
+  function newOnlineMatch() {
+    net.mid = 1 + Math.floor(Math.random() * 1e9);
+    net.seed = Math.floor(Math.random() * 4294967296) >>> 0;
+    net.applied = 0; net.reqs = []; net.again.clear();
+    rng = seedFor(net.seed, 0);
+    beginMatch();
+    hostSnap();
   }
-  $on(document, "visibilitychange", () => {
-    if (!visibilityHooks) return;
-    if (document.hidden) visibilityHooks.pause();
-    else visibilityHooks.resume();
+  function hostSnap() {
+    if (!net || !net.host || !room || !net.mid) return;
+    const s = { mid: net.mid, n: net.applied, seed: net.seed, g: encode(), sc: scores.slice(), cur: current, rd: round, mv: movesLeft, over: phase === 'over' };
+    room.sendDirect({ k: 'snap', d: s }, { reliable: true });
+    room.replaceState(s).catch(() => {});
+  }
+  function guestSnap(s) {
+    if (!net || net.host || !Number.isInteger(s.mid) || !Number.isInteger(s.n)) return;
+    net.snap = s; net.snapAt = performance.now();
+    if (s.mid !== net.mid) applySnap(s, true);   // new match (or the first one)
+  }
+  function applySnap(s, fresh) {
+    matchToken++;
+    waiters = [];
+    net.busy = false;
+    net.mid = s.mid; net.seed = s.seed >>> 0; net.applied = s.n;
+    for (const k in net.queue) if (Number(k) <= s.n) delete net.queue[k];
+    net.log = {}; net.resyncAt = 0;
+    grid = decode(s.g, fresh);
+    scores = [Number(s.sc && s.sc[0]) || 0, Number(s.sc && s.sc[1]) || 0];
+    current = s.cur === 1 ? 1 : 0; round = Number(s.rd) || 1; movesLeft = Number(s.mv) || MOVES_PER_TURN;
+    timeLeft = TURN_SECONDS; dying = []; selected = null; cursor = null; paused = false;
+    if (fresh) {
+      if (!net.waiting) hideOverlay();
+      particles = []; floats = [];
+      phase = 'busy';
+      const token = matchToken, who = current;
+      settle().then(() => { if (token !== matchToken) return; phase = 'idle'; showBanner(turnText(who), () => pColor(who)); });
+      return;
+    }
+    if (s.over) { if (phase !== 'over') finishMatch(); }
+    else phase = 'idle';
+  }
+
+  // run one numbered action on this screen
+  function runAction(m, n) {
+    net.busy = true;
+    rng = seedFor(net.seed, n);
+    const token = matchToken;
+    doMove(m).then(() => {
+      if (token !== matchToken || !net) return;
+      net.busy = false;
+      if (net.host) hostSnap();
+    });
+  }
+  function hostAction(m) {
+    const n = ++net.applied;
+    sendMsg('act', { mid: net.mid, n, m });
+    runAction(m, n);
+  }
+  function humanMove(m) {
+    if (mode !== 'online') { doMove(m); return; }
+    if (!net || net.busy) return;
+    if (!validMove(grid, m)) { doMove(m); return; }   // only the bounce, nothing to send
+    if (net.host) { hostAction(m); return; }
+    const n = ++net.applied;
+    net.log[n] = moveKey(m);
+    sendMsg('req', { n, m });
+    runAction(m, n);
+  }
+
+  function onlineTick() {
+    if (!net || !room) return;
+    if (net.host) {
+      if (net.busy || phase !== 'idle') { if (phase === 'over') while (net.reqs.length) { sendMsg('rej', { n: net.reqs.shift().n }); hostSnap(); } return; }
+      if (net.reqs.length) {
+        const q = net.reqs.shift();
+        if (current === 1 && q.n === net.applied + 1 && validMove(grid, q.m)) hostAction(q.m);
+        else { sendMsg('rej', { n: q.n }); hostSnap(); }
+        return;
+      }
+      // time-outs are decided here (a little grace for the guest's connection)
+      if (timeLeft <= (current === 0 ? 0 : -1.5)) hostAction({ end: 1 });
+      return;
+    }
+    if (net.busy || phase === 'busy') return;
+    const s = net.snap;
+    if (net.resyncAt && s && net.snapAt > net.resyncAt) { applySnap(s, false); return; }
+    const next = net.queue[net.applied + 1];
+    if (next) { delete net.queue[net.applied + 1]; net.applied++; runAction(next, net.applied); return; }
+    if (!s || s.mid !== net.mid || Object.keys(net.log).length) return;
+    const stale = performance.now() - net.snapAt > 1500;
+    if (s.n === net.applied && (s.g !== encode() || s.sc[0] !== scores[0] || s.sc[1] !== scores[1]) && stale) applySnap(s, false);
+    else if (s.n > net.applied && stale) applySnap(s, false);
+  }
+
+  function askRematch() {
+    if (!net) return;
+    ovText.textContent = 'Waiting for your rival…';
+    if (net.host) { net.again.add('host'); maybeRematch(); }
+    else sendMsg('again', null);
+  }
+  function maybeRematch() {
+    if (!net || !net.host || net.again.size < 2 || phase !== 'over') return;
+    newOnlineMatch();
+  }
+
+  function watchdog() {
+    if (!net) return;
+    const silent = performance.now() - net.lastSeen;
+    if (silent > GIVE_UP_AFTER) { leftAlone('Your rival lost the connection or closed the game.'); return; }
+    if (silent > WAIT_AFTER && !net.waiting) {
+      net.waiting = true;
+      const shown = !overlay.classList.contains('hidden');
+      const saved = shown ? { eyebrow: ovTitle.textContent, title: $('ov-name').textContent, text: ovText.textContent, p1: ovPrimary.textContent, p2: ovSecondary.textContent, a: ovActions, sec: !ovSecondary.classList.contains('hidden') } : null;
+      net.restore = () => {
+        if (saved) showActions(saved.eyebrow, saved.title, saved.text, saved.p1, saved.a.primary, saved.sec ? saved.p2 : null, saved.a.secondary);
+        else hideOverlay();
+      };
+      showActions('Connection', null, 'Waiting for your rival…\nThe match ends if they do not come back.', 'Leave match', () => { leaveOnline(); openMenu(); }, null, null);
+    }
+  }
+  function leftAlone(msg) {
+    if (!net) return;
+    leaveOnline();
+    matchToken++;
+    phase = 'over';
+    showActions('Match over', null, msg, 'Main menu', openMenu, null, null);
+  }
+  function leaveOnline() {
+    const r = room;
+    if (net) net.timers.forEach(t => clearInterval(t));
+    net = null; room = null;
+    if (r) r.leave().catch(() => {});
+  }
+
+  // ── main loop ─────────────────────────────────────
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!paused) update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  function settled() {
+    if (dying.length) return false;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const p = grid[r][c];
+      if (p && (Math.abs(p.x - c) > 0.001 || Math.abs(p.y - r) > 0.001)) return false;
+    }
+    return true;
+  }
+
+  function update(dt) {
+    clock += dt;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const p = grid[r] && grid[r][c];
+      if (!p) continue;
+      if (p.y < r - 0.001) {
+        p.vy += 40 * dt;
+        p.y = Math.min(r, p.y + p.vy * dt);
+        if (p.y >= r) p.vy = 0;
+      } else if (p.y > r + 0.001) {
+        p.y = Math.max(r, p.y - Math.max(0.02, (p.y - r) * dt * 16));
+        if (Math.abs(p.y - r) < 0.02) p.y = r;
+      } else { p.y = r; p.vy = 0; }
+      if (Math.abs(p.x - c) > 0.001) {
+        const d = c - p.x;
+        p.x += Math.sign(d) * Math.min(Math.abs(d), Math.max(0.04, Math.abs(d) * dt * 16));
+        if (Math.abs(p.x - c) < 0.02) p.x = c;
+      } else p.x = c;
+      if (p.s > 1) p.s = Math.max(1, p.s - dt * 1.2);
+    }
+    for (const p of dying) p.die = Math.min(1, p.die + dt * 4.5);
+    for (const q of particles) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 300 * dt; }
+    particles = particles.filter(q => q.life > 0);
+    for (const f of floats) { f.life -= dt; f.y -= 40 * dt; }
+    floats = floats.filter(f => f.life > 0);
+    if (banner) banner.t -= dt;
+    if (shake) shake = Math.max(0, shake - dt * 40);
+
+    if (phase === 'idle' && (mode !== 'bot' || current === 0)) {
+      const before = Math.ceil(timeLeft);
+      timeLeft -= dt;
+      if (isHumanTurn() && timeLeft <= 5 && Math.ceil(timeLeft) !== before && timeLeft > 0) sfx.tick();
+      if (mode !== 'online' && timeLeft <= 0) { timeLeft = 0; doMove({ end: 1 }); }
+      else if (mode === 'online' && !(net && net.host) && timeLeft < 0) timeLeft = 0;
+    }
+    if (botTimer > 0) {
+      botTimer -= dt;
+      if (botTimer <= 0 && phase === 'idle' && current === 1 && mode === 'bot') botPlay();
+    }
+
+    waiters = waiters.filter(w => {
+      if ((w.at !== undefined && clock >= w.at) || (w.until && w.until())) { w.res(); return false; }
+      return true;
+    });
+    onlineTick();
+  }
+
+  // ── menus & overlays ──────────────────────────────
+  function beginMatch() {
+    matchToken++;
+    waiters = [];
+    scores = [0, 0]; current = 0; round = 1;
+    movesLeft = MOVES_PER_TURN; timeLeft = TURN_SECONDS;
+    selected = null; cursor = null; dying = []; particles = []; floats = []; botTimer = 0;
+    grid = freshBoard(true);
+    paused = false;
+    phase = 'busy';
+    hideOverlay();
+    const token = matchToken;
+    settle().then(() => {
+      if (token !== matchToken) return;
+      showBanner(turnText(0), () => pColor(0));
+      phase = 'idle';
+    });
+  }
+  function startMatch(m, lv) {
+    leaveOnline();
+    mode = m;
+    if (lv !== undefined) { level = lv; store.set('level', lv); }
+    rng = Math.random;
+    beginMatch();
+  }
+
+  function recordText() {
+    const st = store.get('stats-' + level, { w: 0, l: 0 });
+    return st.w + st.l ? LEVELS[level] + ' record: ' + st.w + ' wins · ' + st.l + ' losses' : '';
+  }
+  function paintLevel() {
+    segBtns.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.level) === level)));
+    recordEl.textContent = recordText();
+  }
+  function openMenu() {
+    leaveOnline();
+    matchToken++;
+    waiters = [];
+    phase = 'menu';
+    paused = false;
+    overlay.classList.add('hidden');
+    startEl.classList.remove('hidden');
+    startEl.scrollTop = 0;
+    paintLevel();
+  }
+
+  function showActions(eyebrow, title, text, primary, onPrimary, secondary, onSecondary, help) {
+    ovTitle.textContent = eyebrow;
+    $('ov-name').textContent = title || 'Skull Match';
+    ovText.textContent = text;
+    ovPrimary.textContent = primary;
+    ovSecondary.textContent = secondary || '';
+    ovSecondary.classList.toggle('hidden', !secondary);
+    ovHelp.classList.toggle('hidden', !help);
+    if (!help) ovHelp.open = false;
+    ovActions = { primary: onPrimary, secondary: onSecondary };
+    overlay.classList.remove('hidden');
+  }
+  function hideOverlay() { overlay.classList.add('hidden'); startEl.classList.add('hidden'); }
+
+  function overlayOpen() { return !overlay.classList.contains('hidden'); }
+  function pause() {
+    if (phase === 'menu' || phase === 'over' || overlayOpen()) return;
+    if (mode === 'online') {
+      showActions('Online match', null, 'The match keeps running while this is open.', 'Back to the board', hideOverlay, 'Leave match', () => { leaveOnline(); openMenu(); });
+      return;
+    }
+    paused = true;
+    showActions('Paused', null, 'Round ' + Math.min(round, ROUNDS) + ' of ' + ROUNDS + ' · ' + scores[0] + ' – ' + scores[1], 'Resume', resume, 'Main menu', openMenu, true);
+  }
+  function resume() {
+    paused = false;
+    last = performance.now();
+    overlay.classList.add('hidden');
+  }
+
+  function setSound(on) {
+    soundOn = on; store.set('sound', on);
+    btnSound.setAttribute('aria-pressed', String(on));
+    btnSound.setAttribute('aria-label', on ? 'Sound on' : 'Sound off');
+  }
+
+  // ── input ─────────────────────────────────────────
+  function cellAt(x, y) {
+    const c = Math.floor((x - geo.bx) / geo.cs), r = Math.floor((y - geo.by) / geo.cs);
+    return r >= 0 && c >= 0 && r < N && c < N ? [r, c] : null;
+  }
+  function adjacent(a, b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1; }
+  function canAct() { return isHumanTurn() && !paused && !overlayOpen() && !(net && net.busy); }
+
+  let press = null;
+  canvas.addEventListener('pointerdown', e => {
+    audio();
+    if (!canAct()) return;
+    const cell = cellAt(e.clientX, e.clientY);
+    cursor = null;
+    if (!cell) { selected = null; return; }
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    press = { cell, x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!press || press.moved || e.pointerId !== press.id || !canAct()) return;
+    const dx = e.clientX - press.x, dy = e.clientY - press.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < geo.cs * 0.35) return;
+    press.moved = true;
+    const [r, c] = press.cell;
+    const to = Math.abs(dx) > Math.abs(dy) ? [r, c + Math.sign(dx)] : [r + Math.sign(dy), c];
+    if (to[0] < 0 || to[1] < 0 || to[0] >= N || to[1] >= N) return;
+    humanMove({ a: press.cell, b: to });
+  });
+  canvas.addEventListener('pointerup', e => {
+    if (!press || e.pointerId !== press.id) return;
+    const p = press; press = null;
+    if (p.moved || !canAct()) return;
+    tapCell(p.cell);
+  });
+  canvas.addEventListener('pointercancel', () => { press = null; });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  function tapCell(cell) {
+    const [r, c] = cell;
+    const pc = grid[r][c];
+    if (selected && adjacent(selected, cell)) { const a = selected; selected = null; humanMove({ a, b: cell }); return; }
+    if (pc && pc.p && !(selected && selected[0] === r && selected[1] === c)) { selected = null; humanMove({ tap: cell }); return; }
+    if (selected && selected[0] === r && selected[1] === c) selected = null;
+    else selected = cell;
+  }
+
+  const DIRS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], KeyW: [-1, 0], KeyS: [1, 0], KeyA: [0, -1], KeyD: [0, 1] };
+  document.addEventListener('keydown', e => {
+    if (document.querySelector('.ppl')) return; // online lobby is open
+    const onButton = e.target && (e.target.tagName === 'BUTTON' || e.target.tagName === 'SUMMARY');
+    if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
+      e.preventDefault();
+      if (paused) resume();
+      else if (selected && !overlayOpen()) selected = null;
+      else if (overlayOpen() && mode === 'online' && ovTitle.textContent === 'Online match') hideOverlay();
+      else pause();
+      return;
+    }
+    if (!startEl.classList.contains('hidden')) return; // start screen: keys go to its buttons
+    if (overlayOpen()) {
+      if ((e.code === 'Enter' || e.code === 'Space') && !onButton) { e.preventDefault(); ovActions.primary && ovActions.primary(); }
+      return;
+    }
+    const k = e.code;
+    if (!(k in DIRS) && k !== 'Space' && k !== 'Enter') return;
+    e.preventDefault();
+    if (onButton) e.target.blur();
+    if (!canAct()) return;
+    if (!cursor) { cursor = selected ? selected.slice() : [3, 3]; if (k in DIRS) return; }
+    if (k in DIRS) {
+      const [dr, dc] = DIRS[k];
+      const to = [cursor[0] + dr, cursor[1] + dc];
+      if (to[0] < 0 || to[1] < 0 || to[0] >= N || to[1] >= N) return;
+      if (selected) { const a = selected; selected = null; cursor = to; humanMove({ a, b: to }); }
+      else cursor = to;
+    } else {
+      tapCell(cursor.slice());
+    }
   });
 
-  onWindowResize();
-  Screen();
+  function onClick(btn, fn) { btn.addEventListener('click', e => { audio(); sfx.click(); btn.blur(); fn(e); }); }
+  segBtns.forEach(b => onClick(b, () => { level = Number(b.dataset.level); store.set('level', level); paintLevel(); }));
+  onClick($('btn-cpu'), () => startMatch('bot', level));
+  onClick($('btn-duo'), () => startMatch('duo'));
+  onClick($('btn-online'), () => {
+    if (!window.PewPlayLobby) return;
+    window.PewPlayLobby.open({ game: GAME_ID, max: 2, title: 'Play online', gameTitle: 'Skull Match', onReady: startOnline, onCancel: openMenu });
+  });
+  onClick(ovPrimary, () => ovActions.primary && ovActions.primary());
+  onClick(ovSecondary, () => ovActions.secondary && ovActions.secondary());
+  onClick(btnPause, () => {
+    if (paused) resume();
+    else if (overlayOpen() && mode === 'online' && ovTitle.textContent === 'Online match') hideOverlay();
+    else pause();
+  });
+  onClick(btnSound, () => setSound(!soundOn));
+  for (const b of [btnPause, btnSound]) b.addEventListener('pointerdown', e => e.stopPropagation());
+
+  // online: whoever stays away too long leaves the match, so the other player is not stuck
+  let awayTimer = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      pause();
+      if (room) awayTimer = setTimeout(() => {
+        if (document.hidden && room) { leaveOnline(); matchToken++; phase = 'over'; showActions('Match over', null, 'You were away too long and left the online match.', 'Main menu', openMenu, null, null); }
+      }, AWAY_LIMIT);
+    } else clearTimeout(awayTimer);
+  });
+  window.addEventListener('pagehide', () => leaveOnline());
+  window.addEventListener('beforeunload', () => leaveOnline());
+  window.addEventListener('resize', resize);
+
+  // ── start ─────────────────────────────────────────
+  setSound(soundOn);
+  resize();
+  grid = freshBoard(false);
+  openMenu();
+  requestAnimationFrame(t => { last = t; frame(t); });
 })();
