@@ -1,6 +1,10 @@
 // Skull Match — PewPlay
-// Match-3 duel on one shared board: against the computer, two players on one device,
-// or online with the PewPlay module (host referee, seeded refills so both screens agree).
+// Match-3 duel on one shared graveyard board (cream, bone, teal, amber):
+// against the computer, two players on one device, or online with the
+// PewPlay module (host referee, seeded refills so both screens agree).
+// Zero-bar HUD: mode top-left, big scoreboard top-centre with the turn
+// timer as its bottom edge, red fullscreen top-right, mini ping
+// bottom-left online only. Pieces are tapped/swiped directly.
 // Plain script (no modules): works by opening index.html directly.
 (function () {
   'use strict';
@@ -23,16 +27,20 @@
   const C = {};
   const THEMES = {
     dark: {
-      bg: '#0a0a0f', board: '#14141d', edge: '#252532', slot: '#1a1a25', slotHi: '#20202d',
-      p1: '#3ee0c5', p2: '#ff6b8b', text: '#f2f2f7', muted: '#a1a1b3',
-      cardOn: '#1c1c27', cardOff: '#121219', track: '#252532', select: '#fff4dc',
-      bannerBg: '#1c1c27', warn: '#ff5f7e', gold: '#ffd23f', power: '#ffb84d', powerInk: '#2b1a14',
+      bg: '#10251f', sky1: '#10251f', sky2: '#1a3a2e', hill: '#1d4636', hill2: '#26543f',
+      stone: '#3d5a4c', fence: '#0b1a15', moon: '#f2c14e',
+      board: '#14362d', edge: '#2aa79a', slot: '#1e463a', slotHi: '#255244',
+      p1: '#3ee0c5', p2: '#ffa25e', text: '#f3ecd9', muted: '#b3c2ae',
+      select: '#ffd23f', bannerBg: '#14362d', warn: '#ff7a5c', gold: '#ffd23f',
+      power: '#ffb84d', powerInk: '#2b1a14',
     },
     light: {
-      bg: '#f7f7fa', board: '#ffffff', edge: '#e2e1e8', slot: '#f3f2f7', slotHi: '#ebeaf0',
-      p1: '#0b7d72', p2: '#c7254e', text: '#161622', muted: '#5f5f73',
-      cardOn: '#ffffff', cardOff: '#ffffff', track: '#e2e1e8', select: '#161622',
-      bannerBg: '#ffffff', warn: '#c7254e', gold: '#8a6500', power: '#ffb84d', powerInk: '#2b1a14',
+      bg: '#f3ecd9', sky1: '#f7efdb', sky2: '#e9e4c8', hill: '#b7c99b', hill2: '#93ad7c',
+      stone: '#d8cfb4', fence: '#4a5d4f', moon: '#f2c14e',
+      board: '#175e56', edge: '#0f4a43', slot: '#f7efdb', slotHi: '#eee3c6',
+      p1: '#0f766e', p2: '#c2571b', text: '#23403a', muted: '#6a7a6d',
+      select: '#c2571b', bannerBg: '#faf5e6', warn: '#c22f1a', gold: '#b57f14',
+      power: '#ffb84d', powerInk: '#2b1a14',
     },
   };
   let themeName = 'dark';
@@ -45,12 +53,12 @@
 
   // piece colours: skull, pumpkin, bat, ghost, potion, moon (same in both themes)
   const PIECE = [
-    { base: '#5b5470', hi: '#efe7d6' },
-    { base: '#7a3510', hi: '#ff8a2a' },
-    { base: '#3e2a7a', hi: '#a98bff' },
-    { base: '#1d5b56', hi: '#7ff0d8' },
-    { base: '#6e1530', hi: '#ff4d6d' },
-    { base: '#6b5410', hi: '#ffd23f' },
+    { base: '#41635f', hi: '#efe7d6' },   // skull: bone on slate-teal
+    { base: '#8a3d12', hi: '#f07f24' },   // pumpkin
+    { base: '#33565e', hi: '#cfe8dd' },   // bat: pale wings, amber eyes
+    { base: '#1d7a6b', hi: '#eafff6' },   // ghost: white on teal
+    { base: '#6e1530', hi: '#ff4d6d' },   // potion
+    { base: '#7a5510', hi: '#ffd23f' },   // moon: amber
   ];
 
   // ── DOM ───────────────────────────────────────────
@@ -60,7 +68,15 @@
   const overlay = $('overlay'), ovTitle = $('ov-title'), ovText = $('ov-text'), ovHelp = $('ov-help');
   const startEl = $('start'), recordEl = $('record');
   const ovPrimary = $('ov-primary'), ovSecondary = $('ov-secondary');
-  const btnPause = $('btn-pause'), btnSound = $('btn-sound');
+  const btnPause = $('btn-pause'), btnSound = $('btn-sound'), btnFs = $('btn-fullscreen');
+  const hudModeEl = $('hud-mode'), hudModeName = $('hud-mode-name'), hudModeSub = $('hud-mode-sub');
+  const scoreboardEl = $('scoreboard'), pingEl = $('ping'), pingMs = $('ping-ms');
+  const sbNameL = $('sb-name-l'), sbNameR = $('sb-name-r');
+  const sbScoreL = $('sb-score-l'), sbScoreR = $('sb-score-r');
+  const sbRound = $('sb-round'), sbMoves = $('sb-moves'), sbTurn = $('sb-turn');
+  const sbTimer = $('sb-timer-fill'), sbTimerBox = sbTimer.parentElement;
+  const sbSideL = sbNameL.parentElement, sbSideR = sbNameR.parentElement;
+  let hudCache = '';
   const segBtns = Array.from(document.querySelectorAll('.seg-btn'));
 
   // ── state ─────────────────────────────────────────
@@ -351,10 +367,11 @@
   }
 
   // ── geometry & drawing ────────────────────────────
-  // Margini dal bordo (px CSS, come snake/blast-maze): tavola (con la cornice) e schede dei giocatori a EDGE
-  // e CARD_X dai bordi; riga in alto (round, ping) a HEAD_X dai lati e HEAD_Y dall'alto, lontana dagli angoli
-  // arrotondati del telefono e dai pulsanti pausa/audio (TOPBAR_W); in più la zona sicura (SAFE).
-  const EDGE = 16, CARD_X = 24, HEAD_X = 24, HEAD_Y = 16, FRAME = 8, TOPBAR_W = 96;
+  // The DOM HUD owns the top of the screen (mode panel, big scoreboard,
+  // fullscreen/pause/sound); the board sits below it, centred, with the
+  // graveyard scenery filling the rest. Portrait phones get a second HUD
+  // row (scoreboard under mode/topbar), so more top room is reserved.
+  const FRAME = 10;
   let SAFE = { t: 0, r: 0, b: 0, l: 0 }, safeEl = null;
   function readSafe() {
     if (!safeEl) {
@@ -371,24 +388,11 @@
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     readSafe();
-    const landscape = W > H * 1.15;
-    const L = SAFE.l, R = W - SAFE.r, B = H - SAFE.b - EDGE - FRAME;   // B: fondo della tavola senza cornice
-    const mid = (L + R) / 2;
-    let S;
-    if (landscape) {
-      // schede dei giocatori ai due lati della tavola, round in alto a sinistra, barra del tempo sopra la tavola
-      const side = Math.min(200, Math.max(120, W * 0.18));
-      const top = SAFE.t + HEAD_Y + 18;
-      S = Math.min(B - top, R - L - (side + 22 + CARD_X) * 2);
-      const by = top + Math.max(0, (B - top - S) / 2);
-      geo = { landscape, side, S, cs: S / N, bx: mid - S / 2, by };
-    } else {
-      // round in alto a sinistra accanto a pausa/audio, sotto le due schede, la barra del tempo e la tavola
-      const T = SAFE.t + HEAD_Y + 44 + 10;
-      S = Math.min(R - L - CARD_X * 2, B - T - 98);
-      const oy = Math.max(0, (B - T - 98 - S) / 2);
-      geo = { landscape, S, cs: S / N, bx: mid - S / 2, by: T + oy + 98, cardsY: T + oy };
-    }
+    const topReserve = SAFE.t + (W <= 640 ? 152 : H <= 520 ? 92 : 112);
+    const bottom = SAFE.b + 18;
+    const S = Math.max(210, Math.min(H - topReserve - bottom - FRAME * 2, W - SAFE.l - SAFE.r - 44));
+    const by = topReserve + Math.max(0, (H - bottom - topReserve - S) / 2);
+    geo = { landscape: W > H, S, cs: S / N, bx: (SAFE.l + W - SAFE.r) / 2 - S / 2, by };
   }
 
   function rr(x, y, w, h, r) {
@@ -526,20 +530,98 @@
   const ord = () => (mode === 'online' && mySide() === 1 ? [1, 0] : [0, 1]);
   function pColor(i) { return colorOf(i) === 0 ? C.p1 : C.p2; }
 
+  function hash2(a, b) {
+    const h = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+    return h - Math.floor(h);
+  }
+  // Graveyard scenery: cream sky, amber moon, sage hills, tombstones,
+  // iron fence and a bare tree. Deterministic, pure decoration.
+  function drawScenery() {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, C.sky1); g.addColorStop(1, C.sky2);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // moon + fireflies/stars
+    const mx = W - Math.max(70, W * 0.09), my = Math.max(120, H * 0.2);
+    ctx.fillStyle = C.moon;
+    ctx.beginPath(); ctx.arc(mx, my, 30, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(180,130,40,.35)';
+    ctx.beginPath(); ctx.arc(mx - 9, my - 6, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(mx + 10, my + 11, 4.5, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 42; i++) {
+      const x = hash2(i, 3) * W, y = hash2(7, i) * H * 0.62;
+      ctx.fillStyle = themeName === 'dark' ? 'rgba(243,236,217,.75)' : 'rgba(217,164,65,.55)';
+      ctx.beginPath(); ctx.arc(x, y, 1 + hash2(i, 9) * 1.6, 0, Math.PI * 2); ctx.fill();
+    }
+    // hills
+    ctx.fillStyle = C.hill;
+    ctx.beginPath(); ctx.ellipse(W * 0.16, H + H * 0.16, W * 0.62, H * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(W * 0.88, H + H * 0.2, W * 0.58, H * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = C.hill2;
+    ctx.beginPath(); ctx.ellipse(W * 0.5, H + H * 0.3, W * 0.75, H * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+    // tombstones along the bottom, clear of the board centre
+    const stones = [[0.05, 54, 76], [0.13, 40, 56], [0.9, 48, 68], [0.965, 36, 50], [0.22, 30, 42], [0.8, 30, 42]];
+    for (const [fx, w, h] of stones) {
+      const x = W * fx, y = H - 26;
+      if (x > geo.bx - 70 && x < geo.bx + geo.S + 70 && H < 560) continue;
+      ctx.fillStyle = C.stone;
+      ctx.beginPath();
+      ctx.moveTo(x - w / 2, y); ctx.lineTo(x - w / 2, y - h + w / 2);
+      ctx.arc(x, y - h + w / 2, w / 2, Math.PI, 0);
+      ctx.lineTo(x + w / 2, y); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(35,64,58,.35)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x - w * 0.22, y - h * 0.62); ctx.lineTo(x + w * 0.22, y - h * 0.62); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, y - h * 0.78); ctx.lineTo(x, y - h * 0.46); ctx.stroke();
+    }
+    // iron fence along the very bottom
+    ctx.fillStyle = C.fence;
+    for (let x = 8; x < W; x += 26) {
+      ctx.fillRect(x, H - 34, 3, 34);
+      ctx.beginPath(); ctx.moveTo(x - 2, H - 34); ctx.lineTo(x + 1.5, H - 44); ctx.lineTo(x + 5, H - 34); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillRect(0, H - 26, W, 3);
+    // bare tree, left edge
+    ctx.strokeStyle = C.fence; ctx.lineCap = 'round';
+    const tx = Math.max(26, W * 0.035), ty = H - 30;
+    ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.moveTo(tx, ty); ctx.quadraticCurveTo(tx + 6, ty - H * 0.22, tx - 4, ty - H * 0.4); ctx.stroke();
+    ctx.lineWidth = 4.5;
+    for (const [dx, dy] of [[-52, -H * 0.5], [44, -H * 0.52], [-30, -H * 0.62], [58, -H * 0.4]]) {
+      ctx.beginPath();
+      ctx.moveTo(tx - 2, ty - H * 0.36);
+      ctx.quadraticCurveTo(tx + dx * 0.5, ty + dy * 0.72, tx + dx, ty + dy);
+      ctx.stroke();
+    }
+    // pumpkins flanking the board base
+    for (const sgn of [-1, 1]) {
+      const px = geo.bx + geo.S / 2 + sgn * (geo.S / 2 + 44), py = geo.by + geo.S + FRAME + 8;
+      if (px < 30 || px > W - 30 || py > H - 18) continue;
+      ctx.fillStyle = '#f07f24';
+      for (const [dx, rx] of [[-11, 13], [11, 13], [0, 13]]) {
+        ctx.beginPath(); ctx.ellipse(px + dx, py, rx, 15, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#5d8a3c'; ctx.fillRect(px - 2.5, py - 21, 5, 8);
+    }
+  }
+
   function draw() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    drawScenery();
 
     const sx = shake ? (Math.random() - 0.5) * shake : 0;
     const sy = shake ? (Math.random() - 0.5) * shake : 0;
     ctx.save(); ctx.translate(sx, sy);
 
     const { bx, by, S, cs } = geo;
+    // stone slab with a carved amber line; edge glows in the mover's colour
+    ctx.fillStyle = 'rgba(35,64,58,.28)';
+    rr(bx - FRAME + 4, by - FRAME + 9, S + FRAME * 2, S + FRAME * 2, 14); ctx.fill();
     ctx.fillStyle = C.board;
-    rr(bx - FRAME, by - FRAME, S + FRAME * 2, S + FRAME * 2, 18); ctx.fill();
+    rr(bx - FRAME, by - FRAME, S + FRAME * 2, S + FRAME * 2, 14); ctx.fill();
     const playing = phase === 'idle' || phase === 'busy';
     ctx.strokeStyle = playing ? pColor(current) : C.edge;
-    ctx.lineWidth = 2; ctx.stroke();
+    ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = 'rgba(217,164,65,.75)'; ctx.lineWidth = 1.5;
+    rr(bx - FRAME + 5, by - FRAME + 5, S + FRAME * 2 - 10, S + FRAME * 2 - 10, 10); ctx.stroke();
 
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
       ctx.fillStyle = (r + c) % 2 ? C.slot : C.slotHi;
@@ -578,21 +660,21 @@
       ctx.font = '800 ' + fs + 'px system-ui, sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const w = ctx.measureText(f.text).width + fs * 0.8;
-      ctx.fillStyle = C.bannerBg; rr(f.x - w / 2, f.y - fs * 0.7, w, fs * 1.4, fs * 0.5); ctx.fill();
+      ctx.fillStyle = C.bannerBg; rr(f.x - w / 2, f.y - fs * 0.7, w, fs * 1.4, 7); ctx.fill();
       ctx.fillStyle = pColor(f.who);
       ctx.fillText(f.text, f.x, f.y + 1);
     }
     ctx.globalAlpha = 1;
     ctx.restore();
 
-    drawHud();
+    syncHud();
 
     if (banner && banner.t > 0) {
       const a = Math.min(1, banner.t * 2.5);
       ctx.globalAlpha = a;
       const bw = Math.min(S, 320), bh = 54;
       const x = bx + S / 2 - bw / 2, y = by + S / 2 - bh / 2;   // centrata sulla tavola
-      ctx.fillStyle = C.bannerBg; rr(x, y, bw, bh, 16); ctx.fill();
+      ctx.fillStyle = C.bannerBg; rr(x, y, bw, bh, 8); ctx.fill();
       ctx.strokeStyle = banner.color(); ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = banner.color(); ctx.font = '800 20px system-ui, sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -630,67 +712,42 @@
     return nm[who] === 'You' ? 'Your turn' : nm[who] + "'s turn";
   }
 
-  function drawHud() {
-    if (phase === 'menu') return;
+  // DOM HUD: mode panel top-left, big scoreboard top-centre (the turn
+  // timer is its bottom edge), mini ping bottom-left online only.
+  function syncHud() {
+    const inGame = phase !== 'menu';
+    hudModeEl.classList.toggle('hidden', !inGame);
+    scoreboardEl.classList.toggle('hidden', !inGame);
+    const ping = inGame && mode === 'online' && net && net.ping ? net.ping : 0;
+    pingEl.classList.toggle('hidden', !ping);
+    if (ping) {
+      pingMs.textContent = ping + ' ms';
+      pingEl.className = ping <= 100 ? '' : ping <= 200 ? 'warn' : 'bad';
+    }
+    if (!inGame) { hudCache = ''; return; }
     const nm = names();
-    const { bx, by, S } = geo;
-    ctx.textBaseline = 'middle';
-    if (geo.landscape) {
-      const sw = geo.side;
-      const [a, b] = ord();
-      card(a, bx - sw - 22, by + S / 2 - 70, sw, 140, nm[a]);
-      card(b, bx + S + 22, by + S / 2 - 70, sw, 140, nm[b]);
-      roundLabel(bx - FRAME - 12);
-      timerBar(bx, by - 18, S);
-    } else {
-      const top = geo.cardsY, cx = bx + S / 2;
-      const cw = Math.min((S - 12) / 2, 200);
-      const [a, b] = ord();
-      card(a, cx - cw - 6, top, cw, 72, nm[a]);
-      card(b, cx + 6, top, cw, 72, nm[b]);
-      roundLabel(W - SAFE.r - HEAD_X - TOPBAR_W - 12);
-      timerBar(bx, by - 16, S);
+    const [a, b] = ord();
+    const modeName = mode === 'bot' ? 'vs Computer · ' + LEVELS[level]
+      : mode === 'duo' ? '2 players' : 'Online duel';
+    const turn = phase === 'over' ? 'Match over' : turnText(current);
+    const key = [modeName, turn, nm[a], nm[b], scores[a], scores[b], current, round,
+      movesLeft, phase].join('|');
+    if (key !== hudCache) {
+      hudCache = key;
+      hudModeName.textContent = modeName;
+      hudModeSub.textContent = 'Clear more pieces in ' + ROUNDS + ' rounds';
+      sbNameL.textContent = nm[a]; sbNameR.textContent = nm[b];
+      sbScoreL.textContent = scores[a]; sbScoreR.textContent = scores[b];
+      sbSideL.classList.toggle('on', current === a && phase !== 'over');
+      sbSideR.classList.toggle('on', current === b && phase !== 'over');
+      sbRound.textContent = 'ROUND ' + Math.min(round, ROUNDS) + '/' + ROUNDS;
+      sbMoves.innerHTML = '<i></i>'.repeat(Math.max(0, movesLeft));
+      sbTurn.textContent = turn;
     }
-  }
-  function card(i, x, y, w, h, name) {
-    const col = pColor(i);
-    const on = current === i && phase !== 'over';
-    ctx.fillStyle = on ? C.cardOn : C.cardOff;
-    rr(x, y, w, h, 16); ctx.fill();
-    ctx.strokeStyle = on ? col : C.edge; ctx.lineWidth = on ? 2 : 1; ctx.stroke();
-    ctx.textAlign = 'center';
-    ctx.fillStyle = col; ctx.font = '700 13px system-ui, sans-serif';
-    ctx.fillText(name.toUpperCase(), x + w / 2, y + h * 0.22);
-    ctx.fillStyle = C.text; ctx.font = '800 ' + Math.round(h * 0.36) + 'px system-ui, sans-serif';
-    ctx.fillText(String(scores[i]), x + w / 2, y + h * 0.55);
-    if (on) {
-      const n = Math.max(movesLeft, 0);
-      const dot = 7, gap = 6, total = n * dot * 2 + (n - 1) * gap;
-      ctx.fillStyle = col;
-      for (let k = 0; k < n; k++) {
-        ctx.beginPath(); ctx.arc(x + w / 2 - total / 2 + dot + k * (dot * 2 + gap), y + h * 0.86, dot * 0.7, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-  }
-  // riga in alto a sinistra (lontana dagli angoli arrotondati): se non ci sta fino a maxX, si accorcia
-  function roundLabel(maxX) {
-    const x = SAFE.l + HEAD_X, y = SAFE.t + HEAD_Y + 10;
-    ctx.textAlign = 'left';
-    ctx.fillStyle = C.muted; ctx.font = '700 14px system-ui, sans-serif';
-    const r = Math.min(round, ROUNDS), ping = mode === 'online' && net && net.ping ? net.ping : 0;
-    const opts = ping
-      ? ['ROUND ' + r + ' / ' + ROUNDS + '  ·  PING ' + ping + ' MS', 'ROUND ' + r + '/' + ROUNDS + ' · ' + ping + ' MS', r + '/' + ROUNDS + ' · ' + ping + ' MS']
-      : ['ROUND ' + r + ' / ' + ROUNDS, 'ROUND ' + r + '/' + ROUNDS, r + '/' + ROUNDS];
-    const t = opts.find(o => x + ctx.measureText(o).width <= maxX) || opts[opts.length - 1];
-    ctx.fillText(t, x, y);
-  }
-  function timerBar(x, y, w) {
-    const f = Math.max(0, timeLeft / TURN_SECONDS);
-    ctx.fillStyle = C.track; rr(x, y, w, 6, 3); ctx.fill();
-    if (phase === 'idle' && (mode !== 'bot' || current === 0)) {
-      ctx.fillStyle = f < 0.25 ? C.warn : pColor(current);
-      rr(x, y, Math.max(6, w * f), 6, 3); ctx.fill();
-    }
+    const f = Math.max(0, Math.min(1, timeLeft / TURN_SECONDS));
+    sbTimer.style.transform = 'scaleX(' + f.toFixed(3) + ')';
+    sbTimer.style.background = pColor(current);
+    sbTimerBox.classList.toggle('low', f < 0.25 && phase === 'idle');
   }
 
   // ── effects ───────────────────────────────────────
@@ -1364,6 +1421,7 @@
     if (document.querySelector('.ppl')) return; // online lobby is open
     const onButton = e.target && (e.target.tagName === 'BUTTON' || e.target.tagName === 'SUMMARY');
     if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
+      if (e.code === 'Escape' && fsElement()) return; // Esc leaves fullscreen, no pause
       e.preventDefault();
       if (paused) resume();
       else if (selected && !overlayOpen()) selected = null;
@@ -1409,7 +1467,31 @@
     else pause();
   });
   onClick(btnSound, () => setSound(!soundOn));
-  for (const b of [btnPause, btnSound]) b.addEventListener('pointerdown', e => e.stopPropagation());
+  // fullscreen: red button inside the game, also in the menu.
+  // iPhone Safari has no element fullscreen: button hidden.
+  // If the request is refused (iframe without allowfullscreen) it hides.
+  function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+  function fsSupported() {
+    const el = document.documentElement;
+    return !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) &&
+              (el.requestFullscreen || el.webkitRequestFullscreen));
+  }
+  function syncFs() { btnFs.setAttribute('aria-label', fsElement() ? 'Exit fullscreen' : 'Enter fullscreen'); }
+  if (!fsSupported()) btnFs.classList.add('hidden');
+  document.addEventListener('fullscreenchange', syncFs);
+  document.addEventListener('webkitfullscreenchange', syncFs);
+  onClick(btnFs, () => {
+    try {
+      let pr;
+      if (fsElement()) pr = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen();
+      else {
+        const el = document.documentElement;
+        pr = el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen();
+      }
+      if (pr && pr.catch) pr.catch(() => btnFs.classList.add('hidden'));
+    } catch (err) { btnFs.classList.add('hidden'); }
+  });
+  for (const b of [btnFs, btnPause, btnSound]) b.addEventListener('pointerdown', e => e.stopPropagation());
 
   // online: whoever stays away too long leaves the match, so the other player is not stuck
   let awayTimer = 0;
