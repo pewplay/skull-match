@@ -1,9 +1,9 @@
 {
   "$schema": "https://raw.githubusercontent.com/pewplay/pewplay/main/schema/game.schema.json",
   "title": "Skull Match",
-  "description": "Swap skulls, pumpkins, bats and ghosts in a spooky match-3 duel: play the computer, a friend on one device, or a rival online.",
-  "about": "Skull Match is a head-to-head match-3 duel on one shared 7×7 board. You and your rival take turns swapping neighbouring pieces — skulls, pumpkins, bats, ghosts, potions and moons — to line up three or more. Every piece you clear is a point, and after five rounds the higher score wins.\n\nBigger shapes build power-ups. Four in a row makes a Row blade and four in a column a Column beam, both clearing a full line; a 2×2 square sparks a 3×3 blast, and an L, a T or five in a line builds a Bomb that wipes out a 5×5 area. Every power-up you build also earns an extra move, and blasts set off any power-up they touch, so one clever swap can chain across the board and swing the match.\n\nThere are three ways to play: against the computer on Easy, Normal or Hard; two players taking turns on the same phone, tablet or computer; or online against a friend with a short match code or a random rival in a quick match. Each turn gives you two moves and twenty seconds, so think fast — and keep an eye on what you leave behind for your opponent. The clean board follows your light or dark theme.",
-  "howToPlay": "Drag a piece onto a neighbour, or tap one piece and then the one next to it, to swap them; the swap only counts if it lines up three or more of the same kind. Each turn has two moves and 20 seconds, and every power-up you build adds a move. Tap a power-up, or swap it, to set it off. After five rounds the player who cleared the most pieces wins.",
+  "description": "Swap skulls, pumpkins, bats and ghosts in a cream-and-teal graveyard match-3 duel: play the computer, a friend on one device, or a rival online.",
+  "about": "Skull Match is a head-to-head match-3 duel on one shared 7×7 graveyard board, all cream, bone, teal and amber under an amber moon. You and your rival take turns swapping neighbouring pieces — skulls, pumpkins, bats, ghosts, potions and moons — to line up three or more. Every piece you clear is a point, and after five rounds the higher score wins. The big scoreboard at the top shows both scores, the round, your moves left and the turn timer along its bottom edge.\n\nBigger shapes build power-ups. Four in a row makes a Row blade and four in a column a Column beam, both clearing a full line; a 2×2 square sparks a 3×3 blast, and an L, a T or five in a line builds a Bomb that wipes out a 5×5 area. Every power-up you build also earns an extra move, and blasts set off any power-up they touch, so one clever swap can chain across the board and swing the match.\n\nThere are three ways to play: against the computer on Easy, Normal or Hard; two players taking turns on the same phone, tablet or computer; or online against a friend with a short match code or a random rival in a quick match, with a small ping readout at the bottom left. Each turn gives you two moves and twenty seconds, so think fast — and keep an eye on what you leave behind for your opponent. The red button at the top right switches to fullscreen, and the graveyard follows your light or dark theme.",
+  "howToPlay": "Drag a piece onto a neighbour, or tap one piece and then the one next to it, to swap them; the swap only counts if it lines up three or more of the same kind. Each turn has two moves and 20 seconds, shown on the scoreboard at the top, and every power-up you build adds a move. Tap a power-up, or swap it, to set it off. After five rounds the player who cleared the most pieces wins.",
   "controls": [
     {
       "input": "Drag / swipe a piece",
@@ -26,8 +26,12 @@
       "action": "Select a piece or set off a power-up"
     },
     {
+      "input": "Red button (top right)",
+      "action": "Fullscreen on/off"
+    },
+    {
       "input": "Esc / P",
-      "action": "Pause"
+      "action": "Pause (Esc first leaves fullscreen)"
     }
   ],
   "tips": [
@@ -35,7 +39,7 @@
     "Keep a power-up for your last move and set it off next to another one for a chain reaction.",
     "Swapping a power-up sets it off at its new spot, which can put more pieces in its range.",
     "Before your last move, check what you leave behind: an easy power-up for your rival can cost you the round.",
-    "Watch the timer bar: when it runs out the rest of your turn is lost."
+    "Watch the timer along the bottom of the scoreboard: when it runs out the rest of your turn is lost."
   ],
   "faq": [
     {

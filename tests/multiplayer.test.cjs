@@ -98,8 +98,8 @@ function findMove(g) {
       return null;
     });
   }
-  // geo 900x650 landscape: S=484 bx=208 by=88 cs=484/7
-  const cellXY = ([r, c]) => [208 + (c + 0.5) * 484 / 7, 88 + (r + 0.5) * 484 / 7];
+  // geo 900x650: DOM scoreboard on top, board S=500 bx=200 by=122 cs=500/7
+  const cellXY = ([r, c]) => [200 + (c + 0.5) * 500 / 7, 122 + (r + 0.5) * 500 / 7];
   async function playMatch(label, firstMid) {
     let actions = 0, lastKey = '', lastProgress = Date.now(), mid = firstMid;
     for (let step = 0; step < 400; step++) {
